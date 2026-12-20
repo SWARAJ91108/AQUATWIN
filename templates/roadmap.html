@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Upcoming Modules — AquaTwin{% endblock %}
+{% block page_title %}Development Roadmap{% endblock %}
+{% block page_subtitle %}Aligned with the AquaTwin major-project planning document (Section 16){% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="card-clean p-4 h-100 border-success">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">Phase 1 &amp; 2 — Foundation &amp; Analytics</h2>
+        <span class="badge bg-success">Built</span>
+      </div>
+      <p class="small text-muted mb-0">
+        Flask application, authentication with hashed passwords, MySQL schema, facility setup,
+        manual sample entry, validated CSV import, unit conversion, QC alerts, and Chart.js dashboard.
+      </p>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card-clean p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">Phase 3 — ML Prototype &amp; Anomaly Detection</h2>
+        <span class="badge bg-secondary">Next</span>
+      </div>
+      <p class="small text-muted mb-0">
+        Train and evaluate Random Forest / XGBoost regression, K-Means water-profile clustering,
+        and Isolation Forest anomaly flags once your real CSV dataset is provided.
+      </p>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card-clean p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">Phase 4 — Treatment Scenario Planner</h2>
+        <span class="badge bg-secondary">Planned</span>
+      </div>
+      <p class="small text-muted mb-0">
+        Compare candidate treatment trains using documented performance ranges, cost (₹/m³),
+        energy (kWh/m³), and recovery assumptions with full source attribution.
+      </p>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card-clean p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">Phase 5 — Reuse Suitability Rules Engine</h2>
+        <span class="badge bg-secondary">Planned</span>
+      </div>
+      <p class="small text-muted mb-0">
+        Criterion-by-criterion checks of <strong>measured</strong> post-treatment values against
+        configured non-potable reuse standards (pass / fail / missing / not assessed).
+      </p>
+    </div>
+  </div>
+  <div class="col-md-12">
+    <div class="card-clean p-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">Phase 6 — Sustainability Metrics &amp; PDF Reporting</h2>
+        <span class="badge bg-secondary">Planned</span>
+      </div>
+      <p class="small text-muted mb-0">
+        Water recovery (%), verified freshwater offset (m³), energy intensity, cost/m³,
+        cited grid-emission estimates, and downloadable PDF summary reports.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

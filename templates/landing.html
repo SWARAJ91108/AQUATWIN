@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AquaTwin — AI-Powered Water Reuse &amp; Optimization Platform</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}" />
+  </head>
+  <body class="landing-body">
+    <!-- ==================== Navbar ==================== -->
+    <header class="landing-nav">
+      <div class="container">
+        <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap flex-lg-nowrap">
+          <a class="landing-brand" href="{{ url_for('landing') }}">
+            <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+              <path
+                d="M20 4C20 4 9.5 16.3 9.5 24C9.5 29.8 14.2 34.5 20 34.5C25.8 34.5 30.5 29.8 30.5 24C30.5 16.3 20 4 20 4Z"
+                fill="url(#dropGrad)"
+              />
+              <path
+                d="M20 9.5C20 9.5 13 18 13 23.8C13 27.7 16.1 30.8 20 30.8C23.9 30.8 27 27.7 27 23.8C27 18 20 9.5 20 9.5Z"
+                fill="white"
+                fill-opacity="0.28"
+              />
+              <path
+                d="M6.5 23.5C11.8 23.8 16.2 27.4 17.5 33C11.7 32.8 7.5 28.9 6.5 23.5Z"
+                fill="#1ea86e"
+              />
+              <path
+                d="M33.5 23.5C28.2 23.8 23.8 27.4 22.5 33C28.3 32.8 32.5 28.9 33.5 23.5Z"
+                fill="#29bd7c"
+              />
+              <defs>
+                <linearGradient id="dropGrad" x1="20" y1="4" x2="20" y2="34.5" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#22c7e8" />
+                  <stop offset="1" stop-color="#0b6f70" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <span><span class="brand-aqua">Aqua</span><span class="brand-twin">Twin</span></span>
+          </a>
+
+          <nav class="nav-center-links d-none d-lg-flex">
+            <a href="#home" class="nav-item-link active">Home</a>
+            <a href="#features" class="nav-item-link">Features</a>
+            <a href="#how-it-works" class="nav-item-link">How It Works</a>
+            <a href="#use-cases" class="nav-item-link">Use Cases</a>
+            <a href="#about" class="nav-item-link">About</a>
+          </nav>
+
+          <div class="d-flex align-items-center gap-2">
+            {% if current_user.is_authenticated %}
+              <a href="{{ url_for('dashboard') }}" class="btn-nav-cta">
+                Dashboard <i class="bi bi-arrow-right"></i>
+              </a>
+            {% else %}
+              <a href="{{ url_for('login') }}" class="btn-nav-login">Log In</a>
+              <a href="{{ url_for('register') }}" class="btn-nav-cta">
+                Get Started <i class="bi bi-arrow-right"></i>
+              </a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== Hero Section ==================== -->
+    <section id="home" class="hero-section">
+      <div class="hero-bg-image" aria-hidden="true"></div>
+
+      <div class="container hero-inner">
+        <div class="row align-items-center">
+          <!-- Left Copy -->
+          <div class="col-lg-7">
+            <h1 class="hero-headline">
+              AI-Powered<br />
+              <span class="accent-teal">Water Reuse &amp;</span><br />
+              Optimization Platform
+            </h1>
+            <p class="hero-subtitle">
+              Analyze wastewater quality, recommend optimal treatment processes, assess reuse
+              potential, and drive sustainable water management with AI.
+            </p>
+
+            <!-- Horizontal Status Pills Row -->
+            <div class="hero-pills-row">
+              <div class="hero-status-pill">
+                <div class="pill-icon-box"><i class="bi bi-bar-chart-line"></i></div>
+                <div class="pill-text">Water Quality<br />Analysis</div>
+                <div class="pill-check"><i class="bi bi-check-lg"></i></div>
+              </div>
+
+              <div class="hero-status-pill">
+                <div class="pill-icon-box"><i class="bi bi-gear"></i></div>
+                <div class="pill-text">Treatment<br />Recommendation</div>
+                <div class="pill-check"><i class="bi bi-check-lg"></i></div>
+              </div>
+
+              <div class="hero-status-pill">
+                <div class="pill-icon-box"><i class="bi bi-recycle"></i></div>
+                <div class="pill-text">Reuse<br />Assessment</div>
+                <div class="pill-check"><i class="bi bi-check-lg"></i></div>
+              </div>
+            </div>
+
+            <div class="hero-actions">
+              <a
+                href="{{ url_for('dashboard') if current_user.is_authenticated else url_for('register') }}"
+                class="btn-hero-primary"
+              >
+                Get Started <i class="bi bi-arrow-right"></i>
+              </a>
+              <button
+                type="button"
+                class="btn-hero-demo"
+                data-bs-toggle="modal"
+                data-bs-target="#demoWorkflowModal"
+              >
+                <i class="bi bi-play-circle"></i> Watch Demo
+              </button>
+            </div>
+
+            <div class="hero-metrics">
+              <div class="hero-metric-item">
+                <div class="hero-metric-icon" style="color: #0b6f70;">
+                  <i class="bi bi-droplet"></i>
+                </div>
+                <div>
+                  <div class="hero-metric-value">70%</div>
+                  <div class="hero-metric-label">Water Recovery<br />Potential</div>
+                </div>
+              </div>
+
+              <div class="hero-metric-item">
+                <div class="hero-metric-icon" style="color: #1ea86e;">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+                    <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="hero-metric-value">&darr; 40%</div>
+                  <div class="hero-metric-label">Treatment Cost<br />(Estimated)</div>
+                </div>
+              </div>
+
+              <div class="hero-metric-item">
+                <div class="hero-metric-icon" style="color: #0e1e38;">
+                  <i class="bi bi-cloud"></i>
+                </div>
+                <div>
+                  <div class="hero-metric-value">&darr; 35%</div>
+                  <div class="hero-metric-label">Environmental<br />Impact</div>
+                </div>
+              </div>
+            </div>
+            <div class="hero-metric-note">
+              Illustrative target indicators — actual outcomes depend on measured site data and validated treatment scenarios.
+            </div>
+          </div>
+
+          <!-- Right column stays open so the sunlit clarifier photo shines cleanly -->
+          <div class="col-lg-5 d-none d-lg-block"></div>
+        </div>
+      </div>
+
+      <!-- Wave Divider -->
+      <div class="hero-wave-wrap" aria-hidden="true">
+        <svg class="hero-wave-svg" viewBox="0 0 1440 90" preserveAspectRatio="none">
+          <path
+            d="M0,26 C180,74 360,4 580,44 C820,86 1080,18 1440,52 L1440,90 L0,90 Z"
+            fill="rgba(36, 195, 232, 0.32)"
+          />
+          <path
+            d="M0,44 C240,86 520,16 780,58 C1020,94 1260,34 1440,62 L1440,90 L0,90 Z"
+            fill="#dff3fc"
+          />
+        </svg>
+      </div>
+    </section>
+
+    <!-- ==================== 4 Feature Cards Strip ==================== -->
+    <section id="features" class="feature-strip-section">
+      <div class="container">
+        <div class="row g-3">
+          <div class="col-md-6 col-xl-3">
+            <div class="feature-pill-card">
+              <div class="feature-card-icon"><i class="bi bi-cpu"></i></div>
+              <div>
+                <div class="feature-card-title">AI Water Analysis</div>
+                <p class="feature-card-desc">Predict water quality indicators and detect anomalies</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-md-6 col-xl-3">
+            <div class="feature-pill-card">
+              <div class="feature-card-icon"><i class="bi bi-layers"></i></div>
+              <div>
+                <div class="feature-card-title">Intelligent Treatment</div>
+                <p class="feature-card-desc">Compare cost-effective treatment train scenarios</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-md-6 col-xl-3">
+            <div class="feature-pill-card">
+              <div class="feature-card-icon green"><i class="bi bi-recycle"></i></div>
+              <div>
+                <div class="feature-card-title">Reuse Suitability</div>
+                <p class="feature-card-desc">Assess measured water against non-potable criteria</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-md-6 col-xl-3">
+            <div class="feature-pill-card">
+              <div class="feature-card-icon green"><i class="bi bi-tree"></i></div>
+              <div>
+                <div class="feature-card-title">Sustainability Insights</div>
+                <p class="feature-card-desc">Track water recovery, savings and environmental impact</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== How It Works ==================== -->
+    <section id="how-it-works" class="landing-section bg-white">
+      <div class="container">
+        <div class="text-center mx-auto mb-5" style="max-width: 640px;">
+          <div class="section-eyebrow">Workflow</div>
+          <h2 class="section-heading">From Raw Sample to Verified Reuse Report</h2>
+          <p class="text-muted mb-0">
+            AquaTwin combines data validation, ML insights, scenario comparison, and rule-based
+            post-treatment checks in one transparent decision-support pipeline.
+          </p>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-6 col-lg-3">
+            <div class="step-card">
+              <div class="step-number">01</div>
+              <h3 class="h6 fw-bold">Enter &amp; Validate</h3>
+              <p class="small text-muted mb-0">
+                Add raw sample readings manually or via CSV. AquaTwin checks units, ranges, and
+                inconsistencies before analysis.
+              </p>
+            </div>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <div class="step-card">
+              <div class="step-number">02</div>
+              <h3 class="h6 fw-bold">ML Analysis</h3>
+              <p class="small text-muted mb-0">
+                Estimate target indicators, group similar water profiles, and flag unusual readings
+                for laboratory verification.
+              </p>
+            </div>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <div class="step-card">
+              <div class="step-number">03</div>
+              <h3 class="h6 fw-bold">Compare Scenarios</h3>
+              <p class="small text-muted mb-0">
+                Evaluate candidate treatment stages side by side with estimated cost, energy, and
+                sourced performance assumptions.
+              </p>
+            </div>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <div class="step-card">
+              <div class="step-number">04</div>
+              <h3 class="h6 fw-bold">Verify &amp; Report</h3>
+              <p class="small text-muted mb-0">
+                Enter post-treatment lab measurements, run non-potable reuse criteria checks, and
+                export a sustainability PDF report.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== Use Cases ==================== -->
+    <section id="use-cases" class="landing-section" style="background: #f3fafe;">
+      <div class="container">
+        <div class="text-center mx-auto mb-5" style="max-width: 620px;">
+          <div class="section-eyebrow">Use Cases</div>
+          <h2 class="section-heading">Who Can Use AquaTwin?</h2>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-6 col-lg-3">
+            <div class="usecase-card">
+              <i class="bi bi-wrench-adjustable-circle fs-3 text-teal mb-2 d-block" style="color: #0b6f70;"></i>
+              <h3 class="h6 fw-bold">1. Treatment Plant Workers</h3>
+              <p class="small text-muted mb-0">
+                Add water test results, check water quality, find problems and compare results over time.
+              </p>
+            </div>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <div class="usecase-card">
+              <i class="bi bi-buildings fs-3 mb-2 d-block" style="color: #0b6f70;"></i>
+              <h3 class="h6 fw-bold">2. Plant Managers</h3>
+              <p class="small text-muted mb-0">
+                Compare treatment costs, electricity use and how much water can be reused.
+              </p>
+            </div>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <div class="usecase-card">
+              <i class="bi bi-globe-americas fs-3 mb-2 d-block" style="color: #1ea86e;"></i>
+              <h3 class="h6 fw-bold">3. Environment &amp; Sustainability Teams</h3>
+              <p class="small text-muted mb-0">
+                Track water savings, reused water and the positive impact on the environment.
+              </p>
+            </div>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <div class="usecase-card">
+              <i class="bi bi-journal-code fs-3 mb-2 d-block" style="color: #1ea86e;"></i>
+              <h3 class="h6 fw-bold">4. Students &amp; Researchers</h3>
+              <p class="small text-muted mb-0">
+                Upload datasets, test machine learning models and study water quality results.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== About / CTA ==================== -->
+    <section id="about" class="landing-section bg-white">
+      <div class="container">
+        <div class="about-banner">
+          <div class="row align-items-center g-4">
+            <div class="col-lg-8">
+              <div class="small text-uppercase fw-bold opacity-75 mb-1">About AquaTwin</div>
+              <h2 class="h3 fw-bold mb-2">Transparent Decision-Support, Not Black-Box Claims</h2>
+              <p class="mb-0 opacity-90">
+                AquaTwin is a web-based decision-support prototype designed to help analyze
+                wastewater quality, compare treatment pathways, and evaluate non-potable reuse
+                criteria. It never replaces certified laboratory testing or regulatory approvals.
+              </p>
+            </div>
+            <div class="col-lg-4 text-lg-end">
+              <a
+                href="{{ url_for('dashboard') if current_user.is_authenticated else url_for('register') }}"
+                class="btn btn-light btn-lg fw-semibold px-4"
+                style="border-radius: 13px; color: #0b6f70;"
+              >
+                Get Started <i class="bi bi-arrow-right ms-1"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== Footer ==================== -->
+    <footer class="landing-footer">
+      <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <strong class="text-white">AquaTwin</strong> — AI-Powered Water Reuse &amp; Treatment Decision-Support Platform
+        </div>
+        <div>
+          Prototype for analysis and planning only. Does not certify water safety. &copy; {{ current_year }}
+        </div>
+      </div>
+    </footer>
+
+    <!-- ==================== Demo Workflow Modal ==================== -->
+    <div class="modal fade" id="demoWorkflowModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 18px;">
+          <div class="modal-header border-0 pb-0">
+            <h5 class="modal-title fw-bold">AquaTwin End-to-End Flow</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <p class="text-muted small mb-3">
+              Here is the exact guided workflow inside AquaTwin:
+            </p>
+            <div class="d-flex flex-wrap gap-2 align-items-center small fw-semibold">
+              <span class="badge bg-light text-dark border p-2">1. Login / Register</span>
+              <i class="bi bi-arrow-right text-muted"></i>
+              <span class="badge bg-light text-dark border p-2">2. Dashboard</span>
+              <i class="bi bi-arrow-right text-muted"></i>
+              <span class="badge bg-light text-dark border p-2">3. New Sample &amp; Validate</span>
+              <i class="bi bi-arrow-right text-muted"></i>
+              <span class="badge bg-light text-dark border p-2">4. ML Analysis</span>
+              <i class="bi bi-arrow-right text-muted"></i>
+              <span class="badge bg-light text-dark border p-2">5. Treatment Planner</span>
+              <i class="bi bi-arrow-right text-muted"></i>
+              <span class="badge bg-light text-dark border p-2">6. Post-Treatment Lab Check</span>
+              <i class="bi bi-arrow-right text-muted"></i>
+              <span class="badge bg-success-subtle text-success border p-2">7. Reuse &amp; PDF Report</span>
+            </div>
+            <div class="mt-4 d-flex justify-content-end gap-2">
+              <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+              <a
+                href="{{ url_for('dashboard') if current_user.is_authenticated else url_for('register') }}"
+                class="btn-nav-cta"
+              >
+                Try It Now <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  </body>
+</html>

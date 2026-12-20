@@ -1,0 +1,614 @@
+import os
+from datetime import date, datetime
+from functools import wraps
+
+from flask import (
+    Flask,
+    flash,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    session,
+    url_for,
+)
+from flask_login import (
+    LoginManager,
+    current_user,
+    login_required,
+    login_user,
+    logout_user,
+)
+from sqlalchemy.orm import joinedload
+
+from config import Config
+from models import Facility, Sample, SampleMeasurement, User, db
+from services.analytics import build_dashboard_analytics
+from services.validation import (
+    PARAMETERS,
+    SUPPORTED_PARAMETERS,
+    parse_samples_csv,
+    validate_measurement,
+    validate_sample_measurements,
+)
+
+
+def create_app(config_class=Config) -> Flask:
+    app = Flask(__name__)
+    app.config.from_object(config_class)
+
+    db.init_app(app)
+
+    login_manager = LoginManager()
+    login_manager.login_view = "login"
+    login_manager.login_message = "Please sign in to access AquaTwin."
+    login_manager.login_message_category = "warning"
+    login_manager.init_app(app)
+
+    @login_manager.user_loader
+    def load_user(user_id):
+        return db.session.get(User, int(user_id))
+
+    @app.cli.command("init-db")
+    def init_db_command():
+        """Create database tables in the configured MySQL database."""
+        with app.app_context():
+            db.create_all()
+            print("AquaTwin database tables created successfully.")
+
+    def _get_user_facilities():
+        if not current_user.is_authenticated:
+            return []
+        return (
+            Facility.query.filter_by(user_id=current_user.user_id)
+            .order_by(Facility.created_at.asc())
+            .all()
+        )
+
+    def _get_active_facility():
+        facilities = _get_user_facilities()
+        if not facilities:
+            return None
+        active_id = session.get("active_facility_id")
+        if active_id:
+            for fac in facilities:
+                if fac.facility_id == active_id:
+                    return fac
+        session["active_facility_id"] = facilities[0].facility_id
+        return facilities[0]
+
+    @app.context_processor
+    def inject_globals():
+        return {
+            "active_facility": _get_active_facility() if current_user.is_authenticated else None,
+            "user_facilities": _get_user_facilities() if current_user.is_authenticated else [],
+            "supported_parameters": SUPPORTED_PARAMETERS,
+            "parameter_meta": PARAMETERS,
+            "current_year": datetime.now().year,
+        }
+
+    def facility_required(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            if not _get_active_facility():
+                flash(
+                    "Please create a facility profile first to start recording water samples.",
+                    "info",
+                )
+                return redirect(url_for("facilities"))
+            return fn(*args, **kwargs)
+
+        return wrapper
+
+    # ------------------------------------------------------------------
+    # Authentication
+    # ------------------------------------------------------------------
+    @app.route("/register", methods=["GET", "POST"])
+    def register():
+        if current_user.is_authenticated:
+            return redirect(url_for("dashboard"))
+
+        if request.method == "POST":
+            name = request.form.get("name", "").strip()
+            email = request.form.get("email", "").strip().lower()
+            phone = request.form.get("phone", "").strip()
+            organization_name = request.form.get("organization_name", "").strip() or None
+            password = request.form.get("password", "")
+            confirm = request.form.get("confirm_password", "")
+            role = request.form.get("role", "").strip()
+
+            allowed_roles = {"operator", "manager", "sustainability", "researcher"}
+
+            if not name or not email or not phone or not role or not password or not confirm:
+                flash("Please fill in all required fields.", "danger")
+                return render_template("register.html")
+
+            if role not in allowed_roles:
+                flash("Please select a valid role.", "danger")
+                return render_template("register.html")
+
+            if len(password) < 8:
+                flash("Password must be at least 8 characters long.", "danger")
+                return render_template("register.html")
+
+            if password != confirm:
+                flash("Passwords do not match.", "danger")
+                return render_template("register.html")
+
+            if User.query.filter_by(email=email).first():
+                flash("An account with this email already exists.", "danger")
+                return render_template("register.html")
+
+            user = User(
+                name=name,
+                email=email,
+                phone=phone,
+                organization_name=organization_name,
+                role=role,
+            )
+            user.set_password(password)
+            db.session.add(user)
+            db.session.commit()
+
+            login_user(user)
+            flash("Account created. Welcome to AquaTwin!", "success")
+            return redirect(url_for("facilities"))
+
+        return render_template("register.html")
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        if current_user.is_authenticated:
+            return redirect(url_for("dashboard"))
+
+        if request.method == "POST":
+            email = request.form.get("email", "").strip().lower()
+            password = request.form.get("password", "")
+            user = User.query.filter_by(email=email).first()
+
+            if user and user.check_password(password):
+                login_user(user)
+                next_url = request.args.get("next")
+                return redirect(next_url or url_for("dashboard"))
+
+            flash("Invalid email or password.", "danger")
+
+        return render_template("login.html")
+
+    @app.route("/logout", methods=["POST"])
+    @login_required
+    def logout():
+        session.pop("active_facility_id", None)
+        logout_user()
+        flash("You have been signed out.", "info")
+        return redirect(url_for("login"))
+
+    # ------------------------------------------------------------------
+    # Facilities
+    # ------------------------------------------------------------------
+    @app.route("/facilities", methods=["GET", "POST"])
+    @login_required
+    def facilities():
+        if request.method == "POST":
+            org = request.form.get("organization_name", "").strip()
+            fac_name = request.form.get("facility_name", "").strip()
+            fac_type = request.form.get("facility_type", "").strip()
+            location = request.form.get("location", "").strip()
+            sampling_points = request.form.get("sampling_points", "").strip()
+
+            if not org or not fac_name or not fac_type or not location:
+                flash("Organization, facility name, type, and location are required.", "danger")
+            else:
+                fac = Facility(
+                    user_id=current_user.user_id,
+                    organization_name=org,
+                    facility_name=fac_name,
+                    facility_type=fac_type,
+                    location=location,
+                    sampling_points=sampling_points or None,
+                )
+                db.session.add(fac)
+                db.session.commit()
+                session["active_facility_id"] = fac.facility_id
+                flash(f"Facility '{fac.facility_name}' saved and set as active.", "success")
+                return redirect(url_for("dashboard"))
+
+        all_facilities = _get_user_facilities()
+        return render_template("facilities.html", facilities=all_facilities)
+
+    @app.route("/facilities/select/<int:facility_id>", methods=["POST"])
+    @login_required
+    def select_facility(facility_id):
+        fac = Facility.query.filter_by(
+            facility_id=facility_id, user_id=current_user.user_id
+        ).first_or_404()
+        session["active_facility_id"] = fac.facility_id
+        flash(f"Switched active facility to '{fac.facility_name}'.", "info")
+        return redirect(request.referrer or url_for("dashboard"))
+
+    # ------------------------------------------------------------------
+    # Public Landing Page & Frontend Preview
+    # ------------------------------------------------------------------
+    @app.route("/")
+    def landing():
+        return render_template("landing.html")
+
+    @app.route("/dashboard-preview")
+    def dashboard_preview():
+        return render_template("water_analysis.html")
+
+    # ------------------------------------------------------------------
+    # Dashboard & Analytics (Phase 2)
+    # ------------------------------------------------------------------
+    @app.route("/dashboard")
+    @login_required
+    def dashboard():
+        facility = _get_active_facility()
+        if not facility:
+            return redirect(url_for("facilities"))
+
+        samples = (
+            Sample.query.options(joinedload(Sample.measurements))
+            .filter_by(facility_id=facility.facility_id)
+            .order_by(Sample.sample_date.desc(), Sample.sample_id.desc())
+            .all()
+        )
+        analytics = build_dashboard_analytics(samples)
+        recent_samples = samples[:6]
+        flagged_samples = [s for s in samples if s.status == "needs_review"][:5]
+
+        return render_template(
+            "dashboard.html",
+            analytics=analytics,
+            recent_samples=recent_samples,
+            flagged_samples=flagged_samples,
+        )
+
+    @app.route("/analytics")
+    @login_required
+    @facility_required
+    def analytics_view():
+        facility = _get_active_facility()
+        samples = (
+            Sample.query.options(joinedload(Sample.measurements))
+            .filter_by(facility_id=facility.facility_id)
+            .order_by(Sample.sample_date.asc(), Sample.sample_id.asc())
+            .all()
+        )
+        analytics = build_dashboard_analytics(samples)
+        return render_template("analytics.html", analytics=analytics)
+
+    # ------------------------------------------------------------------
+    # Water Samples (Phase 1)
+    # ------------------------------------------------------------------
+    @app.route("/samples")
+    @login_required
+    @facility_required
+    def samples_list():
+        facility = _get_active_facility()
+        stage_filter = request.args.get("stage", "").strip()
+        status_filter = request.args.get("status", "").strip()
+        query_text = request.args.get("q", "").strip()
+
+        q = Sample.query.options(joinedload(Sample.measurements)).filter_by(
+            facility_id=facility.facility_id
+        )
+        if stage_filter in ("raw", "intermediate", "post_treatment"):
+            q = q.filter_by(sample_stage=stage_filter)
+        if status_filter in ("valid", "needs_review", "archived"):
+            q = q.filter_by(status=status_filter)
+        if query_text:
+            like = f"%{query_text}%"
+            q = q.filter(
+                db.or_(
+                    Sample.sample_code.ilike(like),
+                    Sample.sampling_point.ilike(like),
+                    Sample.source.ilike(like),
+                )
+            )
+
+        samples = q.order_by(Sample.sample_date.desc(), Sample.sample_id.desc()).all()
+        return render_template(
+            "samples.html",
+            samples=samples,
+            stage_filter=stage_filter,
+            status_filter=status_filter,
+            query_text=query_text,
+        )
+
+    @app.route("/samples/new", methods=["GET", "POST"])
+    @login_required
+    @facility_required
+    def sample_new():
+        facility = _get_active_facility()
+        if request.method == "POST":
+            return _save_sample_from_form(facility, sample=None)
+        return render_template(
+            "sample_form.html",
+            sample=None,
+            existing_measurements={},
+            today_iso=date.today().isoformat(),
+        )
+
+    @app.route("/samples/<int:sample_id>/edit", methods=["GET", "POST"])
+    @login_required
+    @facility_required
+    def sample_edit(sample_id):
+        facility = _get_active_facility()
+        sample = Sample.query.options(joinedload(Sample.measurements)).filter_by(
+            sample_id=sample_id, facility_id=facility.facility_id
+        ).first_or_404()
+        if request.method == "POST":
+            return _save_sample_from_form(facility, sample=sample)
+        return render_template(
+            "sample_form.html",
+            sample=sample,
+            existing_measurements=sample.measurement_map,
+            today_iso=date.today().isoformat(),
+        )
+
+    def _save_sample_from_form(facility, sample=None):
+        sample_code = request.form.get("sample_code", "").strip()
+        raw_date = request.form.get("sample_date", "").strip()
+        sampling_point = request.form.get("sampling_point", "").strip()
+        sample_stage = request.form.get("sample_stage", "raw").strip()
+        source = request.form.get("source", "Manual entry").strip() or "Manual entry"
+        raw_flow = request.form.get("flow_volume_m3", "").strip()
+        notes = request.form.get("notes", "").strip() or None
+
+        if not sample_code or not raw_date or not sampling_point:
+            flash("Sample code, collection date, and sampling point are required.", "danger")
+            return render_template(
+                "sample_form.html",
+                sample=sample,
+                existing_measurements=sample.measurement_map if sample else {},
+                today_iso=date.today().isoformat(),
+            )
+
+        try:
+            sample_date = datetime.strptime(raw_date, "%Y-%m-%d").date()
+        except ValueError:
+            flash("Please enter a valid date (YYYY-MM-DD).", "danger")
+            return redirect(request.url)
+
+        if sample_stage not in ("raw", "intermediate", "post_treatment"):
+            sample_stage = "raw"
+
+        flow_volume_m3 = None
+        if raw_flow:
+            try:
+                flow_volume_m3 = float(raw_flow)
+                if flow_volume_m3 < 0:
+                    raise ValueError()
+            except ValueError:
+                flash("Flow volume (m³) must be a non-negative number.", "danger")
+                return redirect(request.url)
+
+        # Duplicate check for new sample
+        if sample is None:
+            dup = Sample.query.filter_by(
+                facility_id=facility.facility_id,
+                sample_code=sample_code,
+            ).first()
+            if dup:
+                flash(
+                    f"Warning: A sample with code '{sample_code}' already exists in this facility.",
+                    "warning",
+                )
+
+        measurements = []
+        validation_errors = []
+        for param in SUPPORTED_PARAMETERS:
+            raw_val = request.form.get(f"val_{param}", "").strip()
+            if raw_val == "":
+                continue
+            raw_unit = request.form.get(f"unit_{param}", "").strip()
+            method = request.form.get(f"method_{param}", "").strip()
+            res = validate_measurement(param, raw_val, raw_unit, method)
+            if not res["ok"]:
+                validation_errors.append(res["error"])
+            else:
+                measurements.append(res)
+
+        if validation_errors:
+            for err in validation_errors:
+                flash(err, "danger")
+            return render_template(
+                "sample_form.html",
+                sample=sample,
+                existing_measurements=sample.measurement_map if sample else {},
+                today_iso=date.today().isoformat(),
+            )
+
+        if not measurements:
+            flash("Enter at least one water-quality parameter measurement.", "danger")
+            return render_template(
+                "sample_form.html",
+                sample=sample,
+                existing_measurements=sample.measurement_map if sample else {},
+                today_iso=date.today().isoformat(),
+            )
+
+        measurements, sample_warnings = validate_sample_measurements(measurements)
+        has_flag = any(m["qc_status"] in ("warning", "error") for m in measurements)
+        status = "needs_review" if has_flag else "valid"
+
+        if sample is None:
+            sample = Sample(
+                facility_id=facility.facility_id,
+                sample_code=sample_code,
+                sample_date=sample_date,
+                sampling_point=sampling_point,
+                sample_stage=sample_stage,
+                source=source,
+                flow_volume_m3=flow_volume_m3,
+                status=status,
+                notes=notes,
+            )
+            db.session.add(sample)
+            db.session.flush()
+        else:
+            sample.sample_code = sample_code
+            sample.sample_date = sample_date
+            sample.sampling_point = sampling_point
+            sample.sample_stage = sample_stage
+            sample.source = source
+            sample.flow_volume_m3 = flow_volume_m3
+            sample.status = status
+            sample.notes = notes
+            SampleMeasurement.query.filter_by(sample_id=sample.sample_id).delete()
+
+        for m in measurements:
+            db.session.add(
+                SampleMeasurement(
+                    sample_id=sample.sample_id,
+                    parameter=m["parameter"],
+                    value=m["value"],
+                    unit=m["unit"],
+                    original_value=m["original_value"],
+                    original_unit=m["original_unit"],
+                    method=m["method"],
+                    qc_status=m["qc_status"],
+                    qc_message=m["qc_message"],
+                )
+            )
+
+        db.session.commit()
+
+        for w in sample_warnings:
+            flash(w, "warning")
+        flash(f"Sample '{sample.sample_code}' saved.", "success")
+        return redirect(url_for("sample_detail", sample_id=sample.sample_id))
+
+    @app.route("/samples/<int:sample_id>")
+    @login_required
+    @facility_required
+    def sample_detail(sample_id):
+        facility = _get_active_facility()
+        sample = Sample.query.options(joinedload(Sample.measurements)).filter_by(
+            sample_id=sample_id, facility_id=facility.facility_id
+        ).first_or_404()
+        ordered_measurements = sorted(
+            sample.measurements,
+            key=lambda m: (
+                SUPPORTED_PARAMETERS.index(m.parameter)
+                if m.parameter in SUPPORTED_PARAMETERS
+                else 999
+            ),
+        )
+        return render_template(
+            "sample_detail.html",
+            sample=sample,
+            measurements=ordered_measurements,
+        )
+
+    @app.route("/samples/<int:sample_id>/delete", methods=["POST"])
+    @login_required
+    @facility_required
+    def sample_delete(sample_id):
+        facility = _get_active_facility()
+        sample = Sample.query.filter_by(
+            sample_id=sample_id, facility_id=facility.facility_id
+        ).first_or_404()
+        code = sample.sample_code
+        db.session.delete(sample)
+        db.session.commit()
+        flash(f"Sample '{code}' deleted.", "info")
+        return redirect(url_for("samples_list"))
+
+    @app.route("/samples/upload", methods=["GET", "POST"])
+    @login_required
+    @facility_required
+    def sample_upload():
+        facility = _get_active_facility()
+        report = None
+        if request.method == "POST":
+            uploaded = request.files.get("csv_file")
+            source_label = request.form.get("source_label", "").strip() or "CSV import"
+            if not uploaded or not uploaded.filename:
+                flash("Please select a CSV file to upload.", "danger")
+            elif not uploaded.filename.lower().endswith(".csv"):
+                flash("Only .csv files are supported.", "danger")
+            else:
+                file_bytes = uploaded.read()
+                report = parse_samples_csv(file_bytes, default_source=source_label)
+                imported_count = 0
+                existing_codes = {
+                    row[0]
+                    for row in db.session.query(Sample.sample_code)
+                    .filter_by(facility_id=facility.facility_id)
+                    .all()
+                }
+                for item in report["samples"]:
+                    if item["sample_code"] in existing_codes:
+                        report["warnings"].append(
+                            f"Sample '{item['sample_code']}' already exists in this facility; imported as a duplicate entry for review."
+                        )
+                        item["status"] = "needs_review"
+
+                    new_sample = Sample(
+                        facility_id=facility.facility_id,
+                        sample_code=item["sample_code"],
+                        sample_date=item["sample_date"],
+                        sampling_point=item["sampling_point"],
+                        sample_stage=item["sample_stage"],
+                        source=item["source"],
+                        flow_volume_m3=item["flow_volume_m3"],
+                        status=item["status"],
+                        notes=item["notes"],
+                    )
+                    db.session.add(new_sample)
+                    db.session.flush()
+                    for m in item["measurements"]:
+                        db.session.add(
+                            SampleMeasurement(
+                                sample_id=new_sample.sample_id,
+                                parameter=m["parameter"],
+                                value=m["value"],
+                                unit=m["unit"],
+                                original_value=m["original_value"],
+                                original_unit=m["original_unit"],
+                                method=m["method"],
+                                qc_status=m["qc_status"],
+                                qc_message=m["qc_message"],
+                            )
+                        )
+                    imported_count += 1
+                    existing_codes.add(item["sample_code"])
+
+                if imported_count > 0:
+                    db.session.commit()
+                    flash(
+                        f"Successfully imported {imported_count} sample(s) from '{uploaded.filename}'.",
+                        "success",
+                    )
+                else:
+                    db.session.rollback()
+                    flash("No valid samples were imported. See validation details below.", "warning")
+
+        return render_template("upload_csv.html", report=report)
+
+    @app.route("/samples/template.csv")
+    @login_required
+    def download_template():
+        template_path = os.path.join(app.root_path, "data", "sample_template.csv")
+        return send_file(
+            template_path,
+            as_attachment=True,
+            download_name="aquatwin_sample_template.csv",
+            mimetype="text/csv",
+        )
+
+    @app.route("/roadmap")
+    @login_required
+    def roadmap():
+        return render_template("roadmap.html")
+
+    return app
+
+
+app = create_app()
+
+if __name__ == "__main__":
+    debug_mode = os.environ.get("FLASK_DEBUG", "false").lower() == "true"
+    app.run(debug=debug_mode)

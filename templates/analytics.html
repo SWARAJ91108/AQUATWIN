@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Analytics — AquaTwin{% endblock %}
+{% block page_title %}Water-Quality Analytics{% endblock %}
+{% block page_subtitle %}Descriptive statistics and stage comparisons computed from measured records{% endblock %}
+
+{% block content %}
+{% if not analytics.has_data %}
+  <div class="card-clean p-5 text-center">
+    <i class="bi bi-bar-chart fs-1 text-secondary opacity-50 d-block mb-2"></i>
+    <h2 class="h5 fw-bold">No data available for analytics yet</h2>
+    <p class="text-muted">Upload your real CSV dataset or enter water samples to generate statistics.</p>
+    <a href="{{ url_for('sample_upload') }}" class="btn btn-aqua">Upload CSV Dataset</a>
+  </div>
+{% else %}
+  <div class="card-clean p-4 mb-4">
+    <h2 class="h6 fw-bold mb-3">Descriptive Statistics by Parameter</h2>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th>Parameter</th>
+            <th>Unit</th>
+            <th>Count (n)</th>
+            <th>Mean</th>
+            <th>Median</th>
+            <th>Min</th>
+            <th>Max</th>
+            <th>Std Dev</th>
+            <th>Flagged</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in analytics.param_stats %}
+            <tr>
+              <td class="fw-semibold">{{ row.label }}</td>
+              <td><code>{{ row.unit }}</code></td>
+              <td>{{ row.count }}</td>
+              <td>{{ row.mean }}</td>
+              <td>{{ row.median }}</td>
+              <td>{{ row.min }}</td>
+              <td>{{ row.max }}</td>
+              <td>{{ row.std }}</td>
+              <td>
+                {% if row.flagged > 0 %}
+                  <span class="badge bg-warning text-dark">{{ row.flagged }}</span>
+                {% else %}
+                  <span class="text-muted">0</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card-clean p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+      <div>
+        <h2 class="h6 fw-bold mb-0">Mean Comparison by Sample Stage</h2>
+        <div class="small text-muted">Raw influent vs. intermediate vs. post-treatment (measured values only)</div>
+      </div>
+      <select id="stageParamSelect" class="form-select form-select-sm" style="width: auto;">
+        {% for key, item in analytics.stage_comparison.items() %}
+          <option value="{{ key }}">{{ item.label }} ({{ item.unit }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="chart-box">
+      <canvas id="stageChart"></canvas>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if analytics.has_data %}
+<script>
+  const stageData = {{ analytics.stage_comparison | tojson }};
+  const stageSelect = document.getElementById("stageParamSelect");
+  const stageCtx = document.getElementById("stageChart");
+  let stageChartInstance = null;
+
+  function renderStageChart(paramKey) {
+    const item = stageData[paramKey];
+    if (!item) return;
+    if (stageChartInstance) stageChartInstance.destroy();
+    stageChartInstance = new Chart(stageCtx, {
+      type: "bar",
+      data: {
+        labels: ["Raw", "Intermediate", "Post-treatment"],
+        datasets: [{
+          label: `Mean ${item.label} (${item.unit})`,
+          data: [item.raw, item.intermediate, item.post_treatment],
+          backgroundColor: ["#64748b", "#3b82f6", "#0d7377"],
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: { beginAtZero: true, grid: { color: "#eef2f5" } },
+          x: { grid: { display: false } }
+        }
+      }
+    });
+  }
+
+  if (stageSelect && stageSelect.value) {
+    renderStageChart(stageSelect.value);
+    stageSelect.addEventListener("change", () => renderStageChart(stageSelect.value));
+  }
+</script>
+{% endif %}
+{% endblock %}

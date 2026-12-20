@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Sample' if sample else 'New Sample' }} — AquaTwin{% endblock %}
+{% block page_title %}{{ 'Edit Water Sample' if sample else 'New Water Sample' }}{% endblock %}
+{% block page_subtitle %}Record sample metadata, units, and test methods (leave unavailable parameters blank){% endblock %}
+
+{% block content %}
+<form method="post" class="card-clean p-4">
+  <h2 class="h6 fw-bold mb-3">1. Sample Metadata</h2>
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Sample Code *</label>
+      <input
+        type="text"
+        name="sample_code"
+        class="form-control"
+        required
+        placeholder="e.g., ETP-RAW-001"
+        value="{{ sample.sample_code if sample else '' }}"
+      />
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Collection Date *</label>
+      <input
+        type="date"
+        name="sample_date"
+        class="form-control"
+        required
+        value="{{ sample.sample_date.isoformat() if sample else today_iso }}"
+      />
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Sampling Point *</label>
+      <input
+        type="text"
+        name="sampling_point"
+        class="form-control"
+        list="samplingPointHints"
+        required
+        placeholder="e.g., Inlet Sump"
+        value="{{ sample.sampling_point if sample else '' }}"
+      />
+      <datalist id="samplingPointHints">
+        {% for pt in active_facility.sampling_point_list %}
+          <option value="{{ pt }}"></option>
+        {% endfor %}
+      </datalist>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Stage *</label>
+      <select name="sample_stage" class="form-select">
+        <option value="raw" {% if not sample or sample.sample_stage == 'raw' %}selected{% endif %}>Raw influent</option>
+        <option value="intermediate" {% if sample and sample.sample_stage == 'intermediate' %}selected{% endif %}>Intermediate stage</option>
+        <option value="post_treatment" {% if sample and sample.sample_stage == 'post_treatment' %}selected{% endif %}>Post-treatment (measured)</option>
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Source / Lab</label>
+      <input
+        type="text"
+        name="source"
+        class="form-control"
+        placeholder="Manual entry / Lab name"
+        value="{{ sample.source if sample else 'Manual entry' }}"
+      />
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Flow Volume (m³)</label>
+      <input
+        type="number"
+        step="any"
+        min="0"
+        name="flow_volume_m3"
+        class="form-control"
+        placeholder="Optional"
+        value="{{ sample.flow_volume_m3 if sample and sample.flow_volume_m3 is not none else '' }}"
+      />
+    </div>
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold">Notes</label>
+      <input
+        type="text"
+        name="notes"
+        class="form-control"
+        placeholder="Observations, sampling conditions..."
+        value="{{ sample.notes if sample and sample.notes else '' }}"
+      />
+    </div>
+  </div>
+
+  <h2 class="h6 fw-bold mb-1">2. Water-Quality Measurements</h2>
+  <p class="small text-muted mb-3">
+    Only enter measured parameters. Blank fields are stored as unavailable (never treated as zero).
+    Compatible units (e.g., <code>g/L</code>, <code>mS/cm</code>, <code>°F</code>) are automatically converted to canonical units.
+  </p>
+
+  <div class="table-responsive mb-4">
+    <table class="table table-sm align-middle">
+      <thead class="table-light">
+        <tr>
+          <th style="width: 22%;">Parameter</th>
+          <th style="width: 20%;">Value</th>
+          <th style="width: 18%;">Unit</th>
+          <th style="width: 25%;">Test Method</th>
+          <th style="width: 15%;" class="text-muted small">Typical Range</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for param in supported_parameters %}
+          {% set meta = parameter_meta[param] %}
+          {% set existing = existing_measurements.get(param) %}
+          <tr>
+            <td>
+              <div class="fw-semibold small">{{ meta.label }}</div>
+              <div class="text-muted" style="font-size: 0.72rem;">{{ meta.description }}</div>
+            </td>
+            <td>
+              <input
+                type="number"
+                step="any"
+                name="val_{{ param }}"
+                class="form-control form-control-sm"
+                placeholder="—"
+                value="{{ existing.value if existing else '' }}"
+              />
+            </td>
+            <td>
+              <select name="unit_{{ param }}" class="form-select form-select-sm">
+                {% for u in meta.allowed_units %}
+                  {% if u %}
+                    <option
+                      value="{{ u }}"
+                      {% if (existing and existing.unit == u) or (not existing and u == meta.canonical_unit) %}selected{% endif %}
+                    >
+                      {{ u }}
+                    </option>
+                  {% endif %}
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <input
+                type="text"
+                name="method_{{ param }}"
+                class="form-control form-control-sm"
+                placeholder="{{ meta.default_method }}"
+                value="{{ existing.method if existing else '' }}"
+              />
+            </td>
+            <td class="text-muted small">
+              {{ meta.warn_min }}–{{ meta.warn_max }} {{ meta.canonical_unit }}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="d-flex justify-content-end gap-2">
+    <a href="{{ url_for('samples_list') }}" class="btn btn-outline-secondary">Cancel</a>
+    <button type="submit" class="btn btn-aqua">
+      <i class="bi bi-check2-circle"></i> {{ 'Update Sample' if sample else 'Validate & Save Sample' }}
+    </button>
+  </div>
+</form>
+{% endblock %}

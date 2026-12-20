@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Water Analysis Dashboard — AquaTwin</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}" />
+  </head>
+  <body class="dash-body">
+    <div class="dash-shell">
+      <!-- ==================== Sidebar ==================== -->
+      <aside class="dash-sidebar">
+        <a class="dash-brand" href="{{ url_for('landing') }}">
+          <svg width="34" height="34" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <path
+              d="M20 4C20 4 9.5 16.3 9.5 24C9.5 29.8 14.2 34.5 20 34.5C25.8 34.5 30.5 29.8 30.5 24C30.5 16.3 20 4 20 4Z"
+              fill="url(#dropGradDash)"
+            />
+            <path
+              d="M20 9.5C20 9.5 13 18 13 23.8C13 27.7 16.1 30.8 20 30.8C23.9 30.8 27 27.7 27 23.8C27 18 20 9.5 20 9.5Z"
+              fill="white"
+              fill-opacity="0.28"
+            />
+            <path
+              d="M6.5 23.5C11.8 23.8 16.2 27.4 17.5 33C11.7 32.8 7.5 28.9 6.5 23.5Z"
+              fill="#1ea86e"
+            />
+            <path
+              d="M33.5 23.5C28.2 23.8 23.8 27.4 22.5 33C28.3 32.8 32.5 28.9 33.5 23.5Z"
+              fill="#29bd7c"
+            />
+            <defs>
+              <linearGradient id="dropGradDash" x1="20" y1="4" x2="20" y2="34.5" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#22c7e8" />
+                <stop offset="1" stop-color="#0b6f70" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <span>AquaTwin</span>
+        </a>
+
+        <nav class="dash-nav-list">
+          <a class="dash-nav-link" href="{{ url_for('dashboard_preview') }}">
+            <i class="bi bi-house"></i> Dashboard
+          </a>
+          <a class="dash-nav-link active" href="{{ url_for('dashboard_preview') }}">
+            <i class="bi bi-funnel"></i> Water Analysis
+          </a>
+          <a class="dash-nav-link" href="#treatment" onclick="switchResultTab('treatment'); return false;">
+            <i class="bi bi-layers"></i> Treatment Scenarios
+          </a>
+          <a class="dash-nav-link" href="#reuse" onclick="switchResultTab('reuse'); return false;">
+            <i class="bi bi-recycle"></i> Reuse Assessment
+          </a>
+          <a class="dash-nav-link" href="#cost" onclick="switchResultTab('treatment'); return false;">
+            <i class="bi bi-bar-chart"></i> Cost &amp; Energy
+          </a>
+          <a class="dash-nav-link" href="{{ url_for('roadmap') if current_user.is_authenticated else '#' }}">
+            <i class="bi bi-file-earmark-text"></i> Reports
+          </a>
+
+          <div class="dash-nav-divider"></div>
+
+          <a class="dash-nav-link" href="{{ url_for('facilities') if current_user.is_authenticated else '#' }}">
+            <i class="bi bi-folder"></i> Projects
+          </a>
+          <a class="dash-nav-link" href="#csv" onclick="switchEntryTab('csv'); return false;">
+            <i class="bi bi-cloud-upload"></i> Data Upload
+          </a>
+        </nav>
+
+        <div class="dash-sidebar-bottom">
+          <a class="dash-nav-link" href="#">
+            <i class="bi bi-gear"></i> Settings
+          </a>
+          <a class="dash-nav-link" href="#">
+            <i class="bi bi-question-circle"></i> Help &amp; Support
+          </a>
+        </div>
+      </aside>
+
+      <!-- ==================== Main Area ==================== -->
+      <div class="dash-main">
+        <header class="dash-topbar">
+          <div class="d-flex align-items-center gap-3">
+            <div class="topbar-icon-badge">
+              <i class="bi bi-funnel"></i>
+            </div>
+            <div>
+              <h1 class="topbar-title">Water Analysis</h1>
+              <p class="topbar-subtitle">
+                Enter wastewater test results to analyze quality, treatment performance, and reuse potential.
+              </p>
+            </div>
+          </div>
+
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="topbar-pill">
+              <i class="bi bi-building text-muted"></i>
+              <select class="border-0 bg-transparent fw-semibold p-0" style="outline: none;">
+                <option>MMCOE STP</option>
+                <option>Plant A — ETP</option>
+                <option>Campus Reuse Line</option>
+              </select>
+            </div>
+
+            <div class="topbar-pill">
+              <i class="bi bi-calendar3 text-muted"></i>
+              <span>20 Dec 2026</span>
+            </div>
+
+            <button type="button" class="topbar-bell" aria-label="Notifications">
+              <i class="bi bi-bell"></i>
+              <span class="bell-dot"></span>
+            </button>
+
+            <div class="topbar-avatar" title="{{ current_user.name if current_user.is_authenticated else 'Demo User' }}">
+              {{ (current_user.name[:2] if current_user.is_authenticated else 'SP') | upper }}
+            </div>
+          </div>
+        </header>
+
+        <main class="dash-content">
+          <div class="row g-4 align-items-start">
+            <!-- Left Card: Enter Water Test Data -->
+            <div class="col-xl-5 col-lg-5">
+              <div class="dash-card">
+                <h2 class="dash-card-title mb-3">Enter Water Test Data</h2>
+
+                <div class="entry-mode-tabs">
+                  <button
+                    type="button"
+                    class="entry-tab-btn active"
+                    id="tabManualBtn"
+                    onclick="switchEntryTab('manual')"
+                  >
+                    <i class="bi bi-pencil"></i> Manual Entry
+                  </button>
+                  <button
+                    type="button"
+                    class="entry-tab-btn"
+                    id="tabCsvBtn"
+                    onclick="switchEntryTab('csv')"
+                  >
+                    <i class="bi bi-cloud-upload"></i> CSV Upload
+                  </button>
+                </div>
+
+                <!-- Manual Entry Pane -->
+                <div id="manualEntryPane">
+                  <form id="waterAnalysisForm" onsubmit="runAnalysis(event)">
+                    <div class="form-section-label">Sample Details</div>
+                    <div class="row g-2 mb-3">
+                      <div class="col-12">
+                        <label class="dash-label" for="sampleName">
+                          Sample Name <span class="text-danger">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          id="sampleName"
+                          class="form-control dash-input"
+                          required
+                        />
+                      </div>
+                      <div class="col-sm-5">
+                        <label class="dash-label" for="samplingPoint">
+                          Sampling Point <span class="text-danger">*</span>
+                        </label>
+                        <select id="samplingPoint" class="form-select dash-select" required>
+                          <option value="" selected disabled></option>
+                          <option value="Inlet Sump">Inlet Sump</option>
+                          <option value="Aeration Tank">Aeration Tank</option>
+                          <option value="Secondary Clarifier">Secondary Clarifier</option>
+                          <option value="Final Outlet">Final Outlet</option>
+                        </select>
+                      </div>
+                      <div class="col-sm-4">
+                        <label class="dash-label" for="sampleDate">
+                          Date <span class="text-danger">*</span>
+                        </label>
+                        <input
+                          type="date"
+                          id="sampleDate"
+                          class="form-control dash-input"
+                          required
+                        />
+                      </div>
+                      <div class="col-sm-3">
+                        <label class="dash-label" for="sampleTime">
+                          Time <span class="text-danger">*</span>
+                        </label>
+                        <input
+                          type="time"
+                          id="sampleTime"
+                          class="form-control dash-input"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div class="form-section-label d-flex align-items-center gap-1">
+                      Water Quality Parameters
+                      <i
+                        class="bi bi-info-circle-fill text-muted small"
+                        title="Enter measured laboratory values. Permissible limits shown are illustrative reuse criteria."
+                      ></i>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                      <div class="col-sm-6">
+                        <label class="dash-label" for="inp_pH">
+                          pH <span class="text-danger">*</span>
+                        </label>
+                        <input type="number" step="any" id="inp_pH" class="form-control dash-input" required />
+                      </div>
+                      <div class="col-sm-6">
+                        <label class="dash-label" for="inp_COD">
+                          COD (mg/L) <span class="text-danger">*</span>
+                        </label>
+                        <input type="number" step="any" id="inp_COD" class="form-control dash-input" required />
+                      </div>
+                      <div class="col-sm-6">
+                        <label class="dash-label" for="inp_BOD">
+                          BOD (mg/L) <span class="text-danger">*</span>
+                        </label>
+                        <input type="number" step="any" id="inp_BOD" class="form-control dash-input" required />
+                      </div>
+                      <div class="col-sm-6">
+                        <label class="dash-label" for="inp_TDS">TDS (mg/L)</label>
+                        <input type="number" step="any" id="inp_TDS" class="form-control dash-input" />
+                      </div>
+                      <div class="col-sm-6">
+                        <label class="dash-label" for="inp_TSS">
+                          TSS (mg/L) <span class="text-danger">*</span>
+                        </label>
+                        <input type="number" step="any" id="inp_TSS" class="form-control dash-input" required />
+                      </div>
+                      <div class="col-sm-6">
+                        <label class="dash-label" for="inp_NH3N">NH₃-N (mg/L)</label>
+                        <input type="number" step="any" id="inp_NH3N" class="form-control dash-input" />
+                      </div>
+                    </div>
+
+                    <button type="submit" class="btn-analyze">
+                      <i class="bi bi-play-circle"></i> Analyze Water <i class="bi bi-arrow-right"></i>
+                    </button>
+                  </form>
+                </div>
+
+                <!-- CSV Upload Pane -->
+                <div id="csvEntryPane" class="d-none">
+                  <div class="csv-dropzone mb-3">
+                    <i class="bi bi-cloud-arrow-up fs-1 mb-2 d-block" style="color: #0b6f70;"></i>
+                    <div class="fw-bold mb-1">Upload Wastewater CSV Dataset</div>
+                    <div class="small text-muted mb-3">
+                      Supported columns: pH, BOD, COD, TSS, TDS, NH₃-N, Turbidity, DO, EC
+                    </div>
+                    <input type="file" class="form-control form-control-sm mb-3" accept=".csv" />
+                    <button type="button" class="btn-analyze" onclick="switchEntryTab('manual')">
+                      Validate &amp; Preview CSV <i class="bi bi-arrow-right"></i>
+                    </button>
+                  </div>
+                  <div class="small text-muted">
+                    Backend CSV validation and unit conversion are connected in the data step.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Analysis Results + Tabbed Details -->
+            <div class="col-xl-7 col-lg-7 d-flex flex-column gap-3">
+              <!-- Summary KPI Card -->
+              <div class="dash-card">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                  <div class="d-flex align-items-center gap-2">
+                    <span
+                      id="overallIcon"
+                      class="d-inline-flex align-items-center justify-content-center rounded-circle text-white"
+                      style="width: 28px; height: 28px; background: #1ea86e;"
+                    >
+                      <i class="bi bi-check-lg"></i>
+                    </span>
+                    <h2 class="dash-card-title">Analysis Results</h2>
+                  </div>
+
+                  <span id="overallStatusPill" class="status-pill-ok">
+                    <i class="bi bi-check-circle-fill"></i> Within Reuse Limits
+                  </span>
+                </div>
+
+                <div class="row g-2">
+                  <div class="col-6 col-md-3">
+                    <div class="kpi-mini-card highlight" id="kpiQualityCard">
+                      <div class="kpi-mini-icon" style="color: #0b8ba0;">
+                        <i class="bi bi-droplet"></i>
+                      </div>
+                      <div class="kpi-mini-label">Water Quality</div>
+                      <div class="kpi-mini-val" id="kpiQuality" style="color: #16a34a;">Good</div>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="kpi-mini-card">
+                      <div class="kpi-mini-icon" style="color: #0b6f70;">
+                        <i class="bi bi-layers"></i>
+                      </div>
+                      <div class="kpi-mini-label">Treatment Efficiency</div>
+                      <div class="kpi-mini-val">93.6 %</div>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="kpi-mini-card">
+                      <div class="kpi-mini-icon" style="color: #1ea86e;">
+                        <i class="bi bi-recycle"></i>
+                      </div>
+                      <div class="kpi-mini-label">Reuse Potential</div>
+                      <div class="kpi-mini-val">875 <span class="fs-6 fw-semibold">m³/day</span></div>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="kpi-mini-card">
+                      <div class="kpi-mini-icon" style="color: #1ea86e;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+                          <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+                        </svg>
+                      </div>
+                      <div class="kpi-mini-label">Estimated Savings</div>
+                      <div class="kpi-mini-val">&#8377; 42,300 <span class="small fw-semibold text-muted">/ week</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tabbed Breakdown Card -->
+              <div class="dash-card">
+                <div class="result-tabs">
+                  <button
+                    type="button"
+                    class="result-tab-btn active"
+                    id="resTabParamBtn"
+                    onclick="switchResultTab('param')"
+                  >
+                    <i class="bi bi-bar-chart-line"></i> Parameter Analysis
+                  </button>
+                  <button
+                    type="button"
+                    class="result-tab-btn"
+                    id="resTabTreatmentBtn"
+                    onclick="switchResultTab('treatment')"
+                  >
+                    <i class="bi bi-layers"></i> Treatment Options
+                  </button>
+                  <button
+                    type="button"
+                    class="result-tab-btn"
+                    id="resTabReuseBtn"
+                    onclick="switchResultTab('reuse')"
+                  >
+                    <i class="bi bi-recycle"></i> Reuse Assessment
+                  </button>
+                </div>
+
+                <!-- Parameter Analysis Pane -->
+                <div id="resPaneParam">
+                  <div class="table-responsive">
+                    <table class="table param-table mb-0">
+                      <thead>
+                        <tr>
+                          <th>Parameter</th>
+                          <th>Input Value</th>
+                          <th>Permissible Limit (Reuse)</th>
+                          <th>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody id="paramResultsBody">
+                        <tr>
+                          <td class="fw-semibold">pH</td>
+                          <td>7.2</td>
+                          <td>6.5 – 8.5</td>
+                          <td><span class="range-badge-ok"><i class="bi bi-check-circle-fill"></i> Within Range</span></td>
+                        </tr>
+                        <tr>
+                          <td class="fw-semibold">BOD</td>
+                          <td>12 mg/L</td>
+                          <td>&le; 30 mg/L</td>
+                          <td><span class="range-badge-ok"><i class="bi bi-check-circle-fill"></i> Within Range</span></td>
+                        </tr>
+                        <tr>
+                          <td class="fw-semibold">COD</td>
+                          <td>48 mg/L</td>
+                          <td>&le; 250 mg/L</td>
+                          <td><span class="range-badge-ok"><i class="bi bi-check-circle-fill"></i> Within Range</span></td>
+                        </tr>
+                        <tr>
+                          <td class="fw-semibold">TSS</td>
+                          <td>18 mg/L</td>
+                          <td>&le; 50 mg/L</td>
+                          <td><span class="range-badge-ok"><i class="bi bi-check-circle-fill"></i> Within Range</span></td>
+                        </tr>
+                        <tr>
+                          <td class="fw-semibold">TDS</td>
+                          <td>520 mg/L</td>
+                          <td>&le; 2,100 mg/L</td>
+                          <td><span class="range-badge-ok"><i class="bi bi-check-circle-fill"></i> Within Range</span></td>
+                        </tr>
+                        <tr>
+                          <td class="fw-semibold">NH₃-N</td>
+                          <td>4.2 mg/L</td>
+                          <td>&le; 10 mg/L</td>
+                          <td><span class="range-badge-ok"><i class="bi bi-check-circle-fill"></i> Within Range</span></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- Treatment Options Pane -->
+                <div id="resPaneTreatment" class="d-none">
+                  <div class="row g-2">
+                    <div class="col-md-6">
+                      <div class="border rounded-3 p-3 h-100">
+                        <div class="fw-bold small mb-1">Scenario A — Biological + Filtration</div>
+                        <div class="text-muted small mb-2">Estimated cost &amp; energy assumptions (illustrative preview)</div>
+                        <div class="d-flex justify-content-between small">
+                          <span>Est. Cost:</span><strong>&#8377; 14 / m³</strong>
+                        </div>
+                        <div class="d-flex justify-content-between small">
+                          <span>Est. Energy:</span><strong>0.62 kWh / m³</strong>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="col-md-6">
+                      <div class="border rounded-3 p-3 h-100" style="border-color: #0b6f70 !important;">
+                        <div class="fw-bold small mb-1">Scenario B — Biological + Filtration + UV</div>
+                        <div class="text-muted small mb-2">Adds disinfection polish for higher non-potable reuse</div>
+                        <div class="d-flex justify-content-between small">
+                          <span>Est. Cost:</span><strong>&#8377; 19 / m³</strong>
+                        </div>
+                        <div class="d-flex justify-content-between small">
+                          <span>Est. Energy:</span><strong>0.78 kWh / m³</strong>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Reuse Assessment Pane -->
+                <div id="resPaneReuse" class="d-none">
+                  <div class="d-flex flex-column gap-2">
+                    <div class="border rounded-3 p-2 px-3 d-flex justify-content-between align-items-center">
+                      <div>
+                        <div class="fw-semibold small">Landscaping &amp; Gardening</div>
+                        <div class="text-muted" style="font-size: 0.74rem;">Non-potable reuse check based on entered readings</div>
+                      </div>
+                      <span class="range-badge-ok"><i class="bi bi-check-circle-fill"></i> Meets Preview Criteria</span>
+                    </div>
+                    <div class="border rounded-3 p-2 px-3 d-flex justify-content-between align-items-center">
+                      <div>
+                        <div class="fw-semibold small">Toilet Flushing</div>
+                        <div class="text-muted" style="font-size: 0.74rem;">Requires lab pathogen/disinfection check before actual use</div>
+                      </div>
+                      <span class="status-pill-warn"><i class="bi bi-exclamation-circle-fill"></i> Incomplete Check</span>
+                    </div>
+                    <div class="border rounded-3 p-2 px-3 d-flex justify-content-between align-items-center">
+                      <div>
+                        <div class="fw-semibold small">Cooling Tower Makeup</div>
+                        <div class="text-muted" style="font-size: 0.74rem;">Check TDS, hardness &amp; scaling limits per facility spec</div>
+                      </div>
+                      <span class="range-badge-ok"><i class="bi bi-check-circle-fill"></i> Meets Preview Criteria</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="dash-disclaimer">
+                  <strong>Preview data / decision-support only:</strong> Sample metrics and limits shown above are
+                  illustrative frontend placeholders until real datasets and backend standards are connected.
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <!-- Bottom Cyan Wave Accent -->
+        <div class="dash-wave-wrap" aria-hidden="true">
+          <svg class="dash-wave-svg" viewBox="0 0 1440 60" preserveAspectRatio="none">
+            <path
+              d="M0,18 C240,56 500,2 780,32 C1060,60 1260,12 1440,28 L1440,60 L0,60 Z"
+              fill="rgba(36, 195, 232, 0.25)"
+            />
+            <path
+              d="M0,32 C260,62 560,14 880,42 C1140,62 1280,22 1440,36 L1440,60 L0,60 Z"
+              fill="rgba(128, 224, 245, 0.42)"
+            />
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      function switchEntryTab(mode) {
+        const manualBtn = document.getElementById("tabManualBtn");
+        const csvBtn = document.getElementById("tabCsvBtn");
+        const manualPane = document.getElementById("manualEntryPane");
+        const csvPane = document.getElementById("csvEntryPane");
+
+        if (mode === "csv") {
+          csvBtn.classList.add("active");
+          manualBtn.classList.remove("active");
+          csvPane.classList.remove("d-none");
+          manualPane.classList.add("d-none");
+        } else {
+          manualBtn.classList.add("active");
+          csvBtn.classList.remove("active");
+          manualPane.classList.remove("d-none");
+          csvPane.classList.add("d-none");
+        }
+      }
+
+      function switchResultTab(tab) {
+        const map = {
+          param: ["resTabParamBtn", "resPaneParam"],
+          treatment: ["resTabTreatmentBtn", "resPaneTreatment"],
+          reuse: ["resTabReuseBtn", "resPaneReuse"],
+        };
+        Object.keys(map).forEach((k) => {
+          const [btnId, paneId] = map[k];
+          document.getElementById(btnId).classList.toggle("active", k === tab);
+          document.getElementById(paneId).classList.toggle("d-none", k !== tab);
+        });
+      }
+
+      function runAnalysis(e) {
+        e.preventDefault();
+        const specs = [
+          { id: "inp_pH", label: "pH", unit: "", limit: "6.5 – 8.5", check: (v) => v >= 6.5 && v <= 8.5 },
+          { id: "inp_BOD", label: "BOD", unit: " mg/L", limit: "≤ 30 mg/L", check: (v) => v >= 0 && v <= 30 },
+          { id: "inp_COD", label: "COD", unit: " mg/L", limit: "≤ 250 mg/L", check: (v) => v >= 0 && v <= 250 },
+          { id: "inp_TSS", label: "TSS", unit: " mg/L", limit: "≤ 50 mg/L", check: (v) => v >= 0 && v <= 50 },
+          { id: "inp_TDS", label: "TDS", unit: " mg/L", limit: "≤ 2,100 mg/L", check: (v) => v >= 0 && v <= 2100 },
+          { id: "inp_NH3N", label: "NH₃-N", unit: " mg/L", limit: "≤ 10 mg/L", check: (v) => v >= 0 && v <= 10 },
+        ];
+
+        const tbody = document.getElementById("paramResultsBody");
+        tbody.innerHTML = "";
+        let failed = 0;
+
+        specs.forEach((s) => {
+          const raw = document.getElementById(s.id).value;
+          const tr = document.createElement("tr");
+          if (raw === "") {
+            tr.innerHTML = `
+              <td class="fw-semibold">${s.label}</td>
+              <td class="text-muted">Not entered</td>
+              <td>${s.limit}</td>
+              <td><span class="status-pill-warn" style="font-size:0.75rem;padding:0.2rem 0.6rem;">Missing</span></td>
+            `;
+          } else {
+            const val = parseFloat(raw);
+            const ok = s.check(val);
+            if (!ok) failed++;
+            const badge = ok
+              ? `<span class="range-badge-ok"><i class="bi bi-check-circle-fill"></i> Within Range</span>`
+              : `<span class="range-badge-bad"><i class="bi bi-exclamation-triangle-fill"></i> Out of Range</span>`;
+            tr.innerHTML = `
+              <td class="fw-semibold">${s.label}</td>
+              <td>${val}${s.unit}</td>
+              <td>${s.limit}</td>
+              <td>${badge}</td>
+            `;
+          }
+          tbody.appendChild(tr);
+        });
+
+        const pill = document.getElementById("overallStatusPill");
+        const icon = document.getElementById("overallIcon");
+        const kpiQ = document.getElementById("kpiQuality");
+
+        if (failed === 0) {
+          pill.className = "status-pill-ok";
+          pill.innerHTML = `<i class="bi bi-check-circle-fill"></i> Within Reuse Limits`;
+          icon.style.background = "#1ea86e";
+          icon.innerHTML = `<i class="bi bi-check-lg"></i>`;
+          kpiQ.textContent = "Good";
+          kpiQ.style.color = "#16a34a";
+        } else {
+          pill.className = "status-pill-warn";
+          pill.innerHTML = `<i class="bi bi-exclamation-triangle-fill"></i> ${failed} Parameter(s) Outside Limit`;
+          icon.style.background = "#d97706";
+          icon.innerHTML = `<i class="bi bi-exclamation-lg"></i>`;
+          kpiQ.textContent = "Review";
+          kpiQ.style.color = "#d97706";
+        }
+
+        switchResultTab("param");
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{{ sample.sample_code }} — AquaTwin{% endblock %}
+{% block page_title %}Sample {{ sample.sample_code }}{% endblock %}
+{% block page_subtitle %}{{ sample.sample_date.isoformat() }} &middot; {{ sample.sampling_point }} &middot; {{ sample.source }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2">
+    {% if sample.sample_stage == 'post_treatment' %}
+      <span class="badge badge-stage-post fs-6">Post-treatment</span>
+    {% elif sample.sample_stage == 'intermediate' %}
+      <span class="badge badge-stage-intermediate fs-6">Intermediate</span>
+    {% else %}
+      <span class="badge badge-stage-raw fs-6">Raw influent</span>
+    {% endif %}
+
+    {% if sample.status == 'needs_review' %}
+      <span class="badge bg-warning text-dark fs-6">Needs review</span>
+    {% else %}
+      <span class="badge bg-success-subtle text-success fs-6">Valid</span>
+    {% endif %}
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('sample_edit', sample_id=sample.sample_id) }}" class="btn btn-sm btn-outline-aqua">
+      <i class="bi bi-pencil"></i> Edit
+    </a>
+    <form
+      method="post"
+      action="{{ url_for('sample_delete', sample_id=sample.sample_id) }}"
+      onsubmit="return confirm('Delete sample {{ sample.sample_code }}?');"
+    >
+      <button type="submit" class="btn btn-sm btn-outline-danger">
+        <i class="bi bi-trash"></i> Delete
+      </button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card-clean p-3">
+      <div class="small text-muted">Flow Volume</div>
+      <div class="fw-bold fs-5">
+        {{ "{:,.2f} m³".format(sample.flow_volume_m3) if sample.flow_volume_m3 is not none else "Not recorded" }}
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card-clean p-3">
+      <div class="small text-muted">Parameters Recorded</div>
+      <div class="fw-bold fs-5">{{ measurements | length }} / {{ supported_parameters | length }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card-clean p-3">
+      <div class="small text-muted">Notes</div>
+      <div class="small">{{ sample.notes or "None" }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="card-clean p-4">
+  <h2 class="h6 fw-bold mb-3">Measured Parameters &amp; QC Status</h2>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Parameter</th>
+          <th>Value</th>
+          <th>Unit</th>
+          <th>Original Entry</th>
+          <th>Test Method</th>
+          <th>QC Status</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in measurements %}
+          {% set meta = parameter_meta.get(m.parameter) %}
+          <tr>
+            <td class="fw-semibold">{{ meta.label if meta else m.parameter }}</td>
+            <td class="fw-bold">{{ m.value }}</td>
+            <td>{{ m.unit }}</td>
+            <td class="text-muted">
+              {% if m.original_unit and m.original_unit != m.unit %}
+                {{ m.original_value }} {{ m.original_unit }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td class="text-muted">{{ m.method }}</td>
+            <td>
+              {% if m.qc_status == 'error' %}
+                <span class="badge bg-danger">Error</span>
+              {% elif m.qc_status == 'warning' %}
+                <span class="badge bg-warning text-dark">Warning</span>
+              {% else %}
+                <span class="badge bg-success-subtle text-success">OK</span>
+              {% endif %}
+            </td>
+            <td class="text-muted">{{ m.qc_message or "Within typical range" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Create Account — AquaTwin</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}" />
+  </head>
+  <body class="auth-body">
+    <!-- ==================== Navbar ==================== -->
+    <header class="auth-nav">
+      <div class="container">
+        <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap flex-lg-nowrap">
+          <a class="auth-brand" href="{{ url_for('landing') }}">
+            <svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+              <path
+                d="M20 4C20 4 9.5 16.3 9.5 24C9.5 29.8 14.2 34.5 20 34.5C25.8 34.5 30.5 29.8 30.5 24C30.5 16.3 20 4 20 4Z"
+                fill="url(#dropGradReg)"
+              />
+              <path
+                d="M20 9.5C20 9.5 13 18 13 23.8C13 27.7 16.1 30.8 20 30.8C23.9 30.8 27 27.7 27 23.8C27 18 20 9.5 20 9.5Z"
+                fill="white"
+                fill-opacity="0.28"
+              />
+              <path
+                d="M6.5 23.5C11.8 23.8 16.2 27.4 17.5 33C11.7 32.8 7.5 28.9 6.5 23.5Z"
+                fill="#1ea86e"
+              />
+              <path
+                d="M33.5 23.5C28.2 23.8 23.8 27.4 22.5 33C28.3 32.8 32.5 28.9 33.5 23.5Z"
+                fill="#29bd7c"
+              />
+              <defs>
+                <linearGradient id="dropGradReg" x1="20" y1="4" x2="20" y2="34.5" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#22c7e8" />
+                  <stop offset="1" stop-color="#0b6f70" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <span><span class="brand-aqua">Aqua</span><span class="brand-twin">Twin</span></span>
+          </a>
+
+          <nav class="auth-nav-links d-none d-lg-flex">
+            <a href="{{ url_for('landing') }}#home">Home</a>
+            <a href="{{ url_for('landing') }}#features">Features</a>
+            <a href="{{ url_for('landing') }}#how-it-works">How It Works</a>
+            <a href="{{ url_for('landing') }}#use-cases">Use Cases</a>
+            <a href="{{ url_for('landing') }}#about">About</a>
+          </nav>
+
+          <div class="d-flex align-items-center gap-2">
+            <a href="{{ url_for('login') }}" class="btn-nav-login-outline">Log In</a>
+            <a href="{{ url_for('register') }}" class="btn-nav-start">
+              Get Started <i class="bi bi-arrow-right"></i>
+            </a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== Main Split Stage ==================== -->
+    <main class="auth-stage">
+      <div class="auth-bg-plant" aria-hidden="true"></div>
+
+      <div class="container auth-stage-content">
+        <div class="row align-items-start g-4 g-lg-5">
+          <!-- Left Hero Copy -->
+          <div class="col-lg-6 pt-lg-4">
+            <div class="auth-badge-pill">
+              <i class="bi bi-droplet" style="color: #0b6f70;"></i>
+              Water Reuse Decision-Support
+            </div>
+
+            <h1 class="auth-hero-title">
+              Start Managing Water<br />
+              Smarter with <span class="accent-teal">AquaTwin</span>
+            </h1>
+
+            <p class="auth-hero-subtitle">
+              Create your account to record wastewater test results, analyse water quality,
+              compare treatment scenarios and check reuse potential.
+            </p>
+
+            <div class="auth-mini-features">
+              <div class="auth-mini-item">
+                <div class="auth-mini-icon"><i class="bi bi-bar-chart-line"></i></div>
+                <div class="auth-mini-label">Quality<br />Analysis</div>
+              </div>
+              <div class="auth-mini-item">
+                <div class="auth-mini-icon"><i class="bi bi-gear"></i></div>
+                <div class="auth-mini-label">Treatment<br />Comparison</div>
+              </div>
+              <div class="auth-mini-item">
+                <div class="auth-mini-icon green"><i class="bi bi-recycle"></i></div>
+                <div class="auth-mini-label">Reuse<br />Assessment</div>
+              </div>
+              <div class="auth-mini-item">
+                <div class="auth-mini-icon green">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+                    <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+                  </svg>
+                </div>
+                <div class="auth-mini-label">Sustainability<br />Insights</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Floating Register Card -->
+          <div class="col-lg-6">
+            <div class="auth-card-float">
+              <h2 class="auth-card-title">Create Your Account</h2>
+              <p class="auth-card-subtitle">
+                Fill in the details below to get started. Fields marked with <span class="req-star">*</span> are required.
+              </p>
+
+              {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                  {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} py-2 small" role="alert">
+                      {{ message }}
+                    </div>
+                  {% endfor %}
+                {% endif %}
+              {% endwith %}
+
+              <div id="googleNotice" class="alert alert-info py-2 small d-none" role="alert">
+                Google Sign-In will be connected in a later step. Please create an account using the form above for now.
+              </div>
+
+              <form method="post" action="{{ url_for('register') }}" id="registerForm" novalidate>
+                <div class="row g-3">
+                  <!-- 1. Full Name -->
+                  <div class="col-sm-6">
+                    <label for="name" class="form-label auth-label">
+                      Full Name <span class="req-star">*</span>
+                    </label>
+                    <div class="field-icon-wrap">
+                      <i class="bi bi-person field-lead-icon"></i>
+                      <input
+                        type="text"
+                        class="form-control auth-input"
+                        id="name"
+                        name="name"
+                        placeholder="e.g., Aarav Sharma"
+                        required
+                        value="{{ request.form.get('name', '') }}"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- 2. Email Address -->
+                  <div class="col-sm-6">
+                    <label for="email" class="form-label auth-label">
+                      Email Address <span class="req-star">*</span>
+                    </label>
+                    <div class="field-icon-wrap">
+                      <i class="bi bi-envelope field-lead-icon"></i>
+                      <input
+                        type="email"
+                        class="form-control auth-input"
+                        id="email"
+                        name="email"
+                        placeholder="name@example.com"
+                        required
+                        value="{{ request.form.get('email', '') }}"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- 3. Phone Number -->
+                  <div class="col-sm-6">
+                    <label for="phone" class="form-label auth-label">
+                      Phone Number <span class="req-star">*</span>
+                    </label>
+                    <div class="field-icon-wrap">
+                      <i class="bi bi-telephone field-lead-icon"></i>
+                      <input
+                        type="tel"
+                        class="form-control auth-input"
+                        id="phone"
+                        name="phone"
+                        placeholder="e.g., +91 98765 43210"
+                        required
+                        value="{{ request.form.get('phone', '') }}"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- 4. Organization Name (Optional) -->
+                  <div class="col-sm-6">
+                    <label for="organization_name" class="form-label auth-label">
+                      Organization Name <span class="opt-tag">(Optional)</span>
+                    </label>
+                    <div class="field-icon-wrap">
+                      <i class="bi bi-building field-lead-icon"></i>
+                      <input
+                        type="text"
+                        class="form-control auth-input"
+                        id="organization_name"
+                        name="organization_name"
+                        placeholder="Company, plant, or university"
+                        value="{{ request.form.get('organization_name', '') }}"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- 5. Your Role -->
+                  <div class="col-12">
+                    <label for="role" class="form-label auth-label">
+                      Your Role <span class="req-star">*</span>
+                    </label>
+                    <div class="field-icon-wrap">
+                      <i class="bi bi-people field-lead-icon"></i>
+                      <select class="form-select auth-select" id="role" name="role" required>
+                        <option value="" disabled {% if not request.form.get('role') %}selected{% endif %}>
+                          Select your role...
+                        </option>
+                        <option value="operator" {% if request.form.get('role') == 'operator' %}selected{% endif %}>
+                          Treatment Plant Worker
+                        </option>
+                        <option value="manager" {% if request.form.get('role') == 'manager' %}selected{% endif %}>
+                          Plant Manager
+                        </option>
+                        <option value="sustainability" {% if request.form.get('role') == 'sustainability' %}selected{% endif %}>
+                          Environment &amp; Sustainability Team
+                        </option>
+                        <option value="researcher" {% if request.form.get('role') == 'researcher' %}selected{% endif %}>
+                          Student &amp; Researcher
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <!-- 6. Password -->
+                  <div class="col-sm-6">
+                    <label for="password" class="form-label auth-label">
+                      Password <span class="req-star">*</span>
+                    </label>
+                    <div class="field-icon-wrap">
+                      <i class="bi bi-lock field-lead-icon"></i>
+                      <input
+                        type="password"
+                        class="form-control auth-input pe-5"
+                        id="password"
+                        name="password"
+                        placeholder="Min. 8 characters"
+                        minlength="8"
+                        required
+                      />
+                      <button
+                        type="button"
+                        class="pw-toggle-btn"
+                        aria-label="Toggle password visibility"
+                        onclick="togglePw('password', this)"
+                      >
+                        <i class="bi bi-eye"></i>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- 7. Confirm Password -->
+                  <div class="col-sm-6">
+                    <label for="confirm_password" class="form-label auth-label">
+                      Confirm Password <span class="req-star">*</span>
+                    </label>
+                    <div class="field-icon-wrap">
+                      <i class="bi bi-lock field-lead-icon"></i>
+                      <input
+                        type="password"
+                        class="form-control auth-input pe-5"
+                        id="confirm_password"
+                        name="confirm_password"
+                        placeholder="Re-enter password"
+                        minlength="8"
+                        required
+                      />
+                      <button
+                        type="button"
+                        class="pw-toggle-btn"
+                        aria-label="Toggle confirm password visibility"
+                        onclick="togglePw('confirm_password', this)"
+                      >
+                        <i class="bi bi-eye"></i>
+                      </button>
+                    </div>
+                    <div id="pwMatchMsg" class="small mt-1 d-none"></div>
+                  </div>
+
+                  <div class="col-12 mt-3">
+                    <button type="submit" class="btn-auth-submit">
+                      Create Account <i class="bi bi-arrow-right"></i>
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              <div class="auth-divider">Or</div>
+
+              <button
+                type="button"
+                class="btn-google-signin"
+                id="googleSignInBtn"
+                onclick="document.getElementById('googleNotice').classList.remove('d-none');"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#EA4335"
+                    d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.3-2.04 3l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48 0-.72-.06-1.41-.18-2.08H12z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 22c2.7 0 4.96-.9 6.62-2.44l-3.3-2.56c-.9.6-2.05.96-3.32.96-2.55 0-4.72-1.72-5.49-4.04H3.1v2.64C4.75 19.83 8.12 22 12 22z"
+                  />
+                  <path
+                    fill="#4A90E2"
+                    d="M6.51 13.92A5.99 5.99 0 0 1 6.2 12c0-.66.11-1.31.31-1.92V7.44H3.1A9.99 9.99 0 0 0 2 12c0 1.61.39 3.14 1.1 4.56l3.41-2.64z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M12 6.04c1.47 0 2.79.51 3.83 1.5l2.87-2.87C16.95 3.04 14.7 2 12 2 8.12 2 4.75 4.17 3.1 7.44l3.41 2.64C7.28 7.76 9.45 6.04 12 6.04z"
+                  />
+                </svg>
+                Sign in with Google
+              </button>
+
+              <div class="text-center small mt-3 text-muted">
+                Already have an account?
+                <a href="{{ url_for('login') }}" class="auth-footer-link">Log In</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Cyan Wave -->
+      <div class="auth-wave-wrap" aria-hidden="true">
+        <svg class="auth-wave-svg" viewBox="0 0 1440 80" preserveAspectRatio="none">
+          <path
+            d="M0,22 C220,76 460,4 740,42 C1020,80 1240,14 1440,38 L1440,80 L0,80 Z"
+            fill="rgba(36, 195, 232, 0.38)"
+          />
+          <path
+            d="M0,40 C260,82 560,16 860,54 C1120,86 1280,28 1440,48 L1440,80 L0,80 Z"
+            fill="rgba(128, 224, 245, 0.55)"
+          />
+        </svg>
+      </div>
+    </main>
+
+    <script>
+      function togglePw(id, btn) {
+        const input = document.getElementById(id);
+        const icon = btn.querySelector("i");
+        if (input.type === "password") {
+          input.type = "text";
+          icon.classList.replace("bi-eye", "bi-eye-slash");
+        } else {
+          input.type = "password";
+          icon.classList.replace("bi-eye-slash", "bi-eye");
+        }
+      }
+
+      const pw = document.getElementById("password");
+      const cpw = document.getElementById("confirm_password");
+      const msg = document.getElementById("pwMatchMsg");
+
+      function checkMatch() {
+        if (!cpw.value) {
+          msg.classList.add("d-none");
+          return;
+        }
+        msg.classList.remove("d-none");
+        if (pw.value === cpw.value) {
+          msg.textContent = "Passwords match";
+          msg.className = "small mt-1 text-success fw-semibold";
+        } else {
+          msg.textContent = "Passwords do not match";
+          msg.className = "small mt-1 text-danger fw-semibold";
+        }
+      }
+
+      pw.addEventListener("input", checkMatch);
+      cpw.addEventListener("input", checkMatch);
+    </script>
+  </body>
+</html>

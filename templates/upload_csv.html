@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}CSV Upload — AquaTwin{% endblock %}
+{% block page_title %}Upload CSV Dataset{% endblock %}
+{% block page_subtitle %}Import your real wastewater CSV records with automated validation and unit conversion{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card-clean p-4">
+      <h2 class="h6 fw-bold mb-2">Upload a CSV File</h2>
+      <p class="small text-muted mb-3">
+        Column headers are matched case-insensitively (e.g., <code>pH</code>, <code>COD</code>,
+        <code>COD (mg/L)</code>, <code>BOD5</code>, <code>Electrical Conductivity</code>).
+        Optionally include <code>&lt;param&gt;_unit</code> and <code>&lt;param&gt;_method</code> columns.
+      </p>
+
+      <form method="post" enctype="multipart/form-data">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Source / Dataset Label</label>
+          <input
+            type="text"
+            name="source_label"
+            class="form-control"
+            placeholder="e.g., Municipal WWTP Lab Export (2025)"
+          />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">CSV File (.csv)</label>
+          <input
+            type="file"
+            name="csv_file"
+            class="form-control"
+            accept=".csv,text/csv"
+            required
+          />
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-aqua">
+            <i class="bi bi-cloud-upload"></i> Validate &amp; Import
+          </button>
+          <a href="{{ url_for('download_template') }}" class="btn btn-outline-aqua">
+            <i class="bi bi-download"></i> Download Template
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card-clean p-4">
+      <h2 class="h6 fw-bold mb-2">Accepted Parameters &amp; Canonical Units</h2>
+      <div class="table-responsive">
+        <table class="table table-sm small mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Parameter</th>
+              <th>Canonical Unit</th>
+              <th>Convertible Units</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for param in supported_parameters %}
+              {% set meta = parameter_meta[param] %}
+              <tr>
+                <td class="fw-semibold">{{ meta.label }}</td>
+                <td><code>{{ meta.canonical_unit }}</code></td>
+                <td class="text-muted">{{ meta.allowed_units | reject('equalto', '') | join(', ') }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if report %}
+  <div class="card-clean p-4 mt-4">
+    <h2 class="h6 fw-bold mb-3">Import Validation Summary</h2>
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        <div class="border rounded-3 p-3">
+          <div class="small text-muted">Valid / Imported Rows</div>
+          <div class="fw-bold fs-4 text-success">{{ report.samples | length }}</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="border rounded-3 p-3">
+          <div class="small text-muted">Warnings</div>
+          <div class="fw-bold fs-4 text-warning">{{ report.warnings | length }}</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="border rounded-3 p-3">
+          <div class="small text-muted">Rejected Rows / Errors</div>
+          <div class="fw-bold fs-4 text-danger">{{ report.errors | length }}</div>
+        </div>
+      </div>
+    </div>
+
+    {% if report.parameter_columns %}
+      <div class="small mb-2">
+        <strong>Detected parameter columns:</strong>
+        {{ report.parameter_columns | join(', ') }}
+      </div>
+    {% endif %}
+
+    {% if report.errors %}
+      <div class="alert alert-danger small">
+        <div class="fw-semibold mb-1">Errors (rows skipped):</div>
+        <ul class="mb-0">
+          {% for err in report.errors[:25] %}
+            <li>{{ err }}</li>
+          {% endfor %}
+          {% if report.errors | length > 25 %}
+            <li>...and {{ report.errors | length - 25 }} more error(s).</li>
+          {% endif %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% if report.warnings %}
+      <div class="alert alert-warning small">
+        <div class="fw-semibold mb-1">Warnings:</div>
+        <ul class="mb-0">
+          {% for w in report.warnings[:25] %}
+            <li>{{ w }}</li>
+          {% endfor %}
+          {% if report.warnings | length > 25 %}
+            <li>...and {{ report.warnings | length - 25 }} more warning(s).</li>
+          {% endif %}
+        </ul>
+      </div>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

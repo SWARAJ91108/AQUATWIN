@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}AquaTwin — Water Reuse Decision-Support{% endblock %}</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+    {% block head_extra %}{% endblock %}
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand-mark" href="{{ url_for('dashboard') }}">
+          <span class="brand-icon"><i class="bi bi-droplet-half"></i></span>
+          <span>AquaTwin</span>
+        </a>
+
+        <div class="sidebar-label">Phase 1–2 Active</div>
+        <nav class="nav flex-column">
+          <a
+            class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}"
+            href="{{ url_for('dashboard') }}"
+          >
+            <i class="bi bi-speedometer2"></i> Dashboard
+          </a>
+          <a
+            class="nav-link {% if request.endpoint in ('samples_list', 'sample_detail', 'sample_edit') %}active{% endif %}"
+            href="{{ url_for('samples_list') }}"
+          >
+            <i class="bi bi-table"></i> Water Samples
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'sample_new' %}active{% endif %}"
+            href="{{ url_for('sample_new') }}"
+          >
+            <i class="bi bi-plus-circle"></i> New Sample
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'sample_upload' %}active{% endif %}"
+            href="{{ url_for('sample_upload') }}"
+          >
+            <i class="bi bi-cloud-upload"></i> CSV Upload
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'analytics_view' %}active{% endif %}"
+            href="{{ url_for('analytics_view') }}"
+          >
+            <i class="bi bi-graph-up"></i> Analytics
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'facilities' %}active{% endif %}"
+            href="{{ url_for('facilities') }}"
+          >
+            <i class="bi bi-building"></i> Facilities
+          </a>
+        </nav>
+
+        <div class="sidebar-label">Upcoming Modules</div>
+        <nav class="nav flex-column">
+          <a
+            class="nav-link {% if request.endpoint == 'roadmap' %}active{% endif %}"
+            href="{{ url_for('roadmap') }}"
+          >
+            <i class="bi bi-cpu"></i> ML &amp; Anomalies
+            <span class="badge-phase">P3</span>
+          </a>
+          <a class="nav-link" href="{{ url_for('roadmap') }}">
+            <i class="bi bi-diagram-3"></i> Treatment Planner
+            <span class="badge-phase">P4</span>
+          </a>
+          <a class="nav-link" href="{{ url_for('roadmap') }}">
+            <i class="bi bi-shield-check"></i> Reuse Assessment
+            <span class="badge-phase">P5</span>
+          </a>
+          <a class="nav-link" href="{{ url_for('roadmap') }}">
+            <i class="bi bi-file-earmark-pdf"></i> Reports
+            <span class="badge-phase">P6</span>
+          </a>
+        </nav>
+
+        <div class="mt-auto pt-3 border-top border-secondary border-opacity-25">
+          <div class="small text-light opacity-75 px-2 mb-2">
+            <div class="fw-semibold">{{ current_user.name }}</div>
+            <div class="text-capitalize" style="font-size: 0.75rem;">
+              {{ current_user.role }}
+            </div>
+          </div>
+          <form method="post" action="{{ url_for('logout') }}">
+            <button type="submit" class="btn btn-sm btn-outline-light w-100">
+              <i class="bi bi-box-arrow-right"></i> Sign out
+            </button>
+          </form>
+        </div>
+      </aside>
+
+      <div class="main-area">
+        <header class="topbar">
+          <div>
+            <h1 class="h5 mb-0 fw-bold">{% block page_title %}Dashboard{% endblock %}</h1>
+            <div class="small text-muted">
+              {% block page_subtitle %}Wastewater quality tracking &amp; decision support{% endblock %}
+            </div>
+          </div>
+
+          <div class="d-flex align-items-center gap-2">
+            {% if user_facilities %}
+              <form
+                method="post"
+                action="{{ url_for('select_facility', facility_id=active_facility.facility_id) }}"
+                class="d-flex align-items-center gap-2"
+                id="facilitySwitcherForm"
+              >
+                <span class="small text-muted d-none d-md-inline">Facility:</span>
+                <select
+                  class="form-select form-select-sm"
+                  style="min-width: 190px;"
+                  onchange="this.form.action='/facilities/select/' + this.value; this.form.submit();"
+                >
+                  {% for fac in user_facilities %}
+                    <option
+                      value="{{ fac.facility_id }}"
+                      {% if active_facility and fac.facility_id == active_facility.facility_id %}selected{% endif %}
+                    >
+                      {{ fac.facility_name }}
+                    </option>
+                  {% endfor %}
+                </select>
+              </form>
+            {% endif %}
+          </div>
+        </header>
+
+        <main class="content-wrapper">
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for category, message in messages %}
+                <div
+                  class="alert alert-{{ category }} alert-dismissible fade show"
+                  role="alert"
+                >
+                  {{ message }}
+                  <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Close"
+                  ></button>
+                </div>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
+
+          {% block content %}{% endblock %}
+        </main>
+
+        <footer class="disclaimer-bar d-flex flex-wrap justify-content-between gap-2">
+          <span>
+            <strong>Decision-support prototype only:</strong> AquaTwin does not certify water as safe,
+            replace laboratory testing, or override applicable regulations.
+          </span>
+          <span>AquaTwin &copy; {{ current_year }}</span>
+        </footer>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    {% block scripts %}{% endblock %}
+  </body>
+</html>

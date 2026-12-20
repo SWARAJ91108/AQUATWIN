@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Water Samples — AquaTwin{% endblock %}
+{% block page_title %}Water Samples{% endblock %}
+{% block page_subtitle %}Search, filter, and manage sample records for {{ active_facility.facility_name }}{% endblock %}
+
+{% block content %}
+<div class="card-clean p-3 mb-3">
+  <form method="get" action="{{ url_for('samples_list') }}" class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold mb-1">Search</label>
+      <input
+        type="text"
+        name="q"
+        value="{{ query_text }}"
+        class="form-control form-control-sm"
+        placeholder="Sample code, point, or source..."
+      />
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Stage</label>
+      <select name="stage" class="form-select form-select-sm">
+        <option value="">All stages</option>
+        <option value="raw" {% if stage_filter == 'raw' %}selected{% endif %}>Raw</option>
+        <option value="intermediate" {% if stage_filter == 'intermediate' %}selected{% endif %}>Intermediate</option>
+        <option value="post_treatment" {% if stage_filter == 'post_treatment' %}selected{% endif %}>Post-treatment</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">QC Status</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All statuses</option>
+        <option value="valid" {% if status_filter == 'valid' %}selected{% endif %}>Valid</option>
+        <option value="needs_review" {% if status_filter == 'needs_review' %}selected{% endif %}>Needs review</option>
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-sm btn-aqua flex-grow-1">Filter</button>
+      <a href="{{ url_for('samples_list') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="d-flex justify-content-end gap-2 mb-3">
+  <a href="{{ url_for('sample_upload') }}" class="btn btn-sm btn-outline-aqua">
+    <i class="bi bi-cloud-upload"></i> Upload CSV
+  </a>
+  <a href="{{ url_for('sample_new') }}" class="btn btn-sm btn-aqua">
+    <i class="bi bi-plus-circle"></i> New Sample
+  </a>
+</div>
+
+<div class="card-clean p-0 overflow-hidden">
+  {% if samples %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Sample Code</th>
+            <th>Date</th>
+            <th>Sampling Point</th>
+            <th>Stage</th>
+            <th>Source</th>
+            <th>Params</th>
+            <th>Status</th>
+            <th class="text-end pe-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in samples %}
+            <tr>
+              <td class="ps-3 fw-semibold">{{ s.sample_code }}</td>
+              <td>{{ s.sample_date.isoformat() }}</td>
+              <td>{{ s.sampling_point }}</td>
+              <td>
+                {% if s.sample_stage == 'post_treatment' %}
+                  <span class="badge badge-stage-post">Post-treatment</span>
+                {% elif s.sample_stage == 'intermediate' %}
+                  <span class="badge badge-stage-intermediate">Intermediate</span>
+                {% else %}
+                  <span class="badge badge-stage-raw">Raw</span>
+                {% endif %}
+              </td>
+              <td class="text-muted">{{ s.source }}</td>
+              <td>{{ s.measurements | length }}</td>
+              <td>
+                {% if s.status == 'needs_review' %}
+                  <span class="badge bg-warning text-dark">Needs review ({{ s.warning_count }})</span>
+                {% else %}
+                  <span class="badge bg-success-subtle text-success">Valid</span>
+                {% endif %}
+              </td>
+              <td class="text-end pe-3">
+                <a
+                  href="{{ url_for('sample_detail', sample_id=s.sample_id) }}"
+                  class="btn btn-sm btn-light border"
+                >
+                  View
+                </a>
+                <a
+                  href="{{ url_for('sample_edit', sample_id=s.sample_id) }}"
+                  class="btn btn-sm btn-light border"
+                >
+                  Edit
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="text-center text-muted py-5">
+      <i class="bi bi-droplet fs-1 d-block mb-2 opacity-50"></i>
+      No samples match your current filter.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

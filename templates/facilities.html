@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Facilities — AquaTwin{% endblock %}
+{% block page_title %}Facility Setup{% endblock %}
+{% block page_subtitle %}Manage organization profiles and sampling points{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card-clean p-4">
+      <h2 class="h6 fw-bold mb-3">Add a Facility</h2>
+      <form method="post" action="{{ url_for('facilities') }}">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Organization Name</label>
+          <input
+            type="text"
+            class="form-control"
+            name="organization_name"
+            placeholder="e.g., GreenFlow Manufacturing"
+            required
+          />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Facility Name</label>
+          <input
+            type="text"
+            class="form-control"
+            name="facility_name"
+            placeholder="e.g., Plant A — ETP"
+            required
+          />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Facility Type</label>
+          <select class="form-select" name="facility_type" required>
+            <option value="">Select type...</option>
+            <option value="Municipal WWTP">Municipal WWTP</option>
+            <option value="Industrial ETP">Industrial ETP</option>
+            <option value="Commercial / Campus STP">Commercial / Campus STP</option>
+            <option value="Research / Lab">Research / Lab</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Location</label>
+          <input
+            type="text"
+            class="form-control"
+            name="location"
+            placeholder="City, State / Region"
+            required
+          />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Sampling Points (comma-separated)</label>
+          <input
+            type="text"
+            class="form-control"
+            name="sampling_points"
+            placeholder="e.g., Inlet Sump, Aeration Tank, Final Outlet"
+          />
+        </div>
+        <button type="submit" class="btn btn-aqua w-100">
+          <i class="bi bi-plus-lg"></i> Save Facility
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card-clean p-4">
+      <h2 class="h6 fw-bold mb-3">Your Facilities</h2>
+      {% if facilities %}
+        <div class="d-flex flex-column gap-3">
+          {% for fac in facilities %}
+            <div class="border rounded-3 p-3 d-flex justify-content-between align-items-start gap-3">
+              <div>
+                <div class="fw-semibold">
+                  {{ fac.facility_name }}
+                  {% if active_facility and fac.facility_id == active_facility.facility_id %}
+                    <span class="badge bg-success ms-1">Active</span>
+                  {% endif %}
+                </div>
+                <div class="small text-muted">
+                  {{ fac.organization_name }} &middot; {{ fac.facility_type }} &middot; {{ fac.location }}
+                </div>
+                {% if fac.sampling_point_list %}
+                  <div class="mt-2 d-flex flex-wrap gap-1">
+                    {% for pt in fac.sampling_point_list %}
+                      <span class="badge bg-light text-dark border">{{ pt }}</span>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+              </div>
+              {% if not active_facility or fac.facility_id != active_facility.facility_id %}
+                <form
+                  method="post"
+                  action="{{ url_for('select_facility', facility_id=fac.facility_id) }}"
+                >
+                  <button type="submit" class="btn btn-sm btn-outline-aqua">Set active</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-center text-muted py-5">
+          <i class="bi bi-building fs-1 d-block mb-2 opacity-50"></i>
+          No facilities yet. Add your first facility on the left to begin recording samples.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

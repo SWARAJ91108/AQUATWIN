@@ -1,0 +1,33 @@
+# Environment & secrets (NEVER commit)
+.env
+*.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Databases
+*.db
+*.sqlite3
+
+# Large local datasets (exceeds GitHub 100 MB limit)
+data/Secoundary-dataset/bwssb-water-quality-long.csv
+
+# Generated uploads / temp files
+uploads/
+reports_generated/
+preview-*.html
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
