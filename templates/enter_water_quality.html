@@ -1,0 +1,117 @@
+{% extends "app_shell.html" %}
+{% set active_nav = 'new_sample' %}
+{% block title %}Enter Water Quality — AquaTwin{% endblock %}
+{% block header_icon %}
+  <div class="topbar-icon-badge" style="background: #e6f6fc; color: #0284c7;">
+    <i class="bi bi-droplet"></i>
+  </div>
+{% endblock %}
+{% block page_title %}Enter Water Quality{% endblock %}
+{% block page_subtitle %}Provide laboratory water quality parameters for analysis (Sample: {{ sample.sample_code }}).{% endblock %}
+
+{% block content %}
+<div class="dash-card mx-auto" style="max-width: 920px;">
+  <form method="post" action="{{ url_for('sample_water_quality', sample_id=sample.sample_id) }}">
+    <div class="row g-4">
+      <div class="col-md-4">
+        <label class="dash-label" for="val_pH">
+          pH <span class="text-danger">*</span>
+        </label>
+        <input
+          type="number"
+          step="any"
+          id="val_pH"
+          name="val_pH"
+          class="form-control dash-input py-2"
+          value="{{ existing.get('pH').value if existing.get('pH') else '' }}"
+          required
+        />
+      </div>
+
+      <div class="col-md-4">
+        <label class="dash-label" for="val_COD">
+          COD (mg/L) <span class="text-danger">*</span>
+        </label>
+        <input
+          type="number"
+          step="any"
+          id="val_COD"
+          name="val_COD"
+          class="form-control dash-input py-2"
+          value="{{ existing.get('COD').value if existing.get('COD') else '' }}"
+          required
+        />
+      </div>
+
+      <div class="col-md-4">
+        <label class="dash-label" for="val_BOD">
+          BOD (mg/L) <span class="text-danger">*</span>
+        </label>
+        <input
+          type="number"
+          step="any"
+          id="val_BOD"
+          name="val_BOD"
+          class="form-control dash-input py-2"
+          value="{{ existing.get('BOD').value if existing.get('BOD') else '' }}"
+          required
+        />
+      </div>
+
+      <div class="col-md-4">
+        <label class="dash-label" for="val_TSS">
+          TSS (mg/L) <span class="text-danger">*</span>
+        </label>
+        <input
+          type="number"
+          step="any"
+          id="val_TSS"
+          name="val_TSS"
+          class="form-control dash-input py-2"
+          value="{{ existing.get('TSS').value if existing.get('TSS') else '' }}"
+          required
+        />
+      </div>
+
+      <div class="col-md-4">
+        <label class="dash-label" for="val_TDS">
+          TDS (mg/L) <span class="text-danger">*</span>
+        </label>
+        <input
+          type="number"
+          step="any"
+          id="val_TDS"
+          name="val_TDS"
+          class="form-control dash-input py-2"
+          value="{{ existing.get('TDS').value if existing.get('TDS') else '' }}"
+          required
+        />
+      </div>
+
+      <div class="col-md-4">
+        <label class="dash-label" for="val_NH3N">
+          NH₃-N (mg/L) <span class="text-danger">*</span>
+        </label>
+        <input
+          type="number"
+          step="any"
+          id="val_NH3N"
+          name="val_NH3N"
+          class="form-control dash-input py-2"
+          value="{{ existing.get('NH3N').value if existing.get('NH3N') else '' }}"
+          required
+        />
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-4 pt-3 border-top">
+      <a href="{{ url_for('sample_detail', sample_id=sample.sample_id) }}" class="btn btn-light border rounded-3 px-4">
+        <i class="bi bi-arrow-left"></i> Back to Sample
+      </a>
+      <button type="submit" class="btn-analyze" style="width: auto; padding: 0.72rem 2rem;">
+        <i class="bi bi-funnel"></i> Validate &amp; Analyze <i class="bi bi-arrow-right"></i>
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

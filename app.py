@@ -152,7 +152,7 @@ def create_app(config_class=Config) -> Flask:
 
             login_user(user)
             flash("Account created. Welcome to AquaTwin!", "success")
-            return redirect(url_for("facilities"))
+            return redirect(url_for("dashboard"))
 
         return render_template("register.html")
 
@@ -237,15 +237,86 @@ def create_app(config_class=Config) -> Flask:
     def dashboard_preview():
         return render_template("water_analysis.html")
 
+    @app.route("/preview/dashboard")
+    def preview_dashboard():
+        return render_template(
+            "dashboard.html",
+            total_samples=24,
+            completed_count=20,
+            review_count=3,
+            reuse_suitable_count=17,
+            recent_samples=[],
+            preview_user="Swaraj",
+        )
+
+    @app.route("/preview/new-sample")
+    def preview_new_sample():
+        return render_template("new_sample.html", today_iso=date.today().isoformat())
+
+    @app.route("/preview/sample-details")
+    def preview_sample_details():
+        sample_stub = {
+            "sample_id": 1,
+            "sample_code": "STP-001",
+            "sample_date": date.today(),
+            "sampling_point": "Inlet Sump",
+            "sample_stage": "raw",
+            "status": "valid",
+        }
+        return render_template(
+            "sample_details.html",
+            sample=sample_stub,
+            sample_time="10:30 AM",
+            measurements=[],
+        )
+
+    @app.route("/preview/water-quality")
+    def preview_water_quality():
+        sample_stub = {
+            "sample_id": 1,
+            "sample_code": "STP-001",
+            "sample_date": date.today(),
+            "sampling_point": "Inlet Sump",
+            "sample_stage": "raw",
+            "status": "valid",
+        }
+        return render_template(
+            "enter_water_quality.html",
+            sample=sample_stub,
+            existing={},
+        )
+
+    def _ensure_default_facility():
+        fac = _get_active_facility()
+        if fac:
+            return fac
+        fac = Facility(
+            user_id=current_user.user_id,
+            organization_name=current_user.organization_name or f"{current_user.name}'s Workspace",
+            facility_name="Default STP Facility",
+            facility_type="Municipal WWTP",
+            location="Unspecified",
+            sampling_points="Inlet Sump, Primary Clarifier, Aeration Tank, Secondary Clarifier, Final Outlet",
+        )
+        db.session.add(fac)
+        db.session.commit()
+        session["active_facility_id"] = fac.facility_id
+        return fac
+
+    def _extract_sample_time(sample):
+        if sample.notes and "Time:" in sample.notes:
+            for part in sample.notes.splitlines():
+                if part.strip().startswith("Time:"):
+                    return part.split("Time:", 1)[1].strip()
+        return None
+
     # ------------------------------------------------------------------
     # Dashboard & Analytics (Phase 2)
     # ------------------------------------------------------------------
     @app.route("/dashboard")
     @login_required
     def dashboard():
-        facility = _get_active_facility()
-        if not facility:
-            return redirect(url_for("facilities"))
+        facility = _ensure_default_facility()
 
         samples = (
             Sample.query.options(joinedload(Sample.measurements))
@@ -253,15 +324,21 @@ def create_app(config_class=Config) -> Flask:
             .order_by(Sample.sample_date.desc(), Sample.sample_id.desc())
             .all()
         )
-        analytics = build_dashboard_analytics(samples)
+        total_samples = len(samples)
+        completed_count = sum(1 for s in samples if s.measurements and s.status == "valid")
+        review_count = sum(1 for s in samples if s.status == "needs_review")
+        reuse_suitable_count = sum(
+            1 for s in samples if s.measurements and s.status == "valid" and s.sample_stage == "post_treatment"
+        )
         recent_samples = samples[:6]
-        flagged_samples = [s for s in samples if s.status == "needs_review"][:5]
 
         return render_template(
             "dashboard.html",
-            analytics=analytics,
+            total_samples=total_samples,
+            completed_count=completed_count,
+            review_count=review_count,
+            reuse_suitable_count=reuse_suitable_count,
             recent_samples=recent_samples,
-            flagged_samples=flagged_samples,
         )
 
     @app.route("/analytics")
@@ -318,17 +395,41 @@ def create_app(config_class=Config) -> Flask:
 
     @app.route("/samples/new", methods=["GET", "POST"])
     @login_required
-    @facility_required
     def sample_new():
-        facility = _get_active_facility()
+        facility = _ensure_default_facility()
         if request.method == "POST":
-            return _save_sample_from_form(facility, sample=None)
-        return render_template(
-            "sample_form.html",
-            sample=None,
-            existing_measurements={},
-            today_iso=date.today().isoformat(),
-        )
+            sample_code = request.form.get("sample_code", "").strip()
+            raw_date = request.form.get("sample_date", "").strip()
+            sampling_point = request.form.get("sampling_point", "").strip()
+            sample_time = request.form.get("sample_time", "").strip()
+
+            if not sample_code or not raw_date or not sampling_point or not sample_time:
+                flash("Please fill in Sample Name, Date, Sampling Point, and Time.", "danger")
+                return render_template("new_sample.html", today_iso=date.today().isoformat())
+
+            try:
+                sample_date = datetime.strptime(raw_date, "%Y-%m-%d").date()
+            except ValueError:
+                flash("Please enter a valid date.", "danger")
+                return render_template("new_sample.html", today_iso=date.today().isoformat())
+
+            sample_stage = "post_treatment" if "outlet" in sampling_point.lower() else "raw"
+            sample = Sample(
+                facility_id=facility.facility_id,
+                sample_code=sample_code,
+                sample_date=sample_date,
+                sampling_point=sampling_point,
+                sample_stage=sample_stage,
+                source="Manual entry",
+                status="valid",
+                notes=f"Time: {sample_time}",
+            )
+            db.session.add(sample)
+            db.session.commit()
+            flash(f"Sample '{sample.sample_code}' created as Draft.", "success")
+            return redirect(url_for("sample_detail", sample_id=sample.sample_id))
+
+        return render_template("new_sample.html", today_iso=date.today().isoformat())
 
     @app.route("/samples/<int:sample_id>/edit", methods=["GET", "POST"])
     @login_required
@@ -482,9 +583,8 @@ def create_app(config_class=Config) -> Flask:
 
     @app.route("/samples/<int:sample_id>")
     @login_required
-    @facility_required
     def sample_detail(sample_id):
-        facility = _get_active_facility()
+        facility = _ensure_default_facility()
         sample = Sample.query.options(joinedload(Sample.measurements)).filter_by(
             sample_id=sample_id, facility_id=facility.facility_id
         ).first_or_404()
@@ -497,9 +597,75 @@ def create_app(config_class=Config) -> Flask:
             ),
         )
         return render_template(
-            "sample_detail.html",
+            "sample_details.html",
             sample=sample,
+            sample_time=_extract_sample_time(sample),
             measurements=ordered_measurements,
+        )
+
+    @app.route("/samples/<int:sample_id>/water-quality", methods=["GET", "POST"])
+    @login_required
+    def sample_water_quality(sample_id):
+        facility = _ensure_default_facility()
+        sample = Sample.query.options(joinedload(Sample.measurements)).filter_by(
+            sample_id=sample_id, facility_id=facility.facility_id
+        ).first_or_404()
+
+        wq_params = ["pH", "COD", "BOD", "TSS", "TDS", "NH3N"]
+
+        if request.method == "POST":
+            measurements = []
+            errors = []
+            for param in wq_params:
+                raw_val = request.form.get(f"val_{param}", "").strip()
+                if raw_val == "":
+                    errors.append(f"{PARAMETERS[param]['label']} is required.")
+                    continue
+                res = validate_measurement(param, raw_val, PARAMETERS[param]["canonical_unit"])
+                if not res["ok"]:
+                    errors.append(res["error"])
+                else:
+                    measurements.append(res)
+
+            if errors:
+                for err in errors:
+                    flash(err, "danger")
+                return render_template(
+                    "enter_water_quality.html",
+                    sample=sample,
+                    existing=sample.measurement_map,
+                )
+
+            measurements, sample_warnings = validate_sample_measurements(measurements)
+            has_flag = any(m["qc_status"] in ("warning", "error") for m in measurements)
+            sample.status = "needs_review" if has_flag else "valid"
+
+            SampleMeasurement.query.filter_by(sample_id=sample.sample_id).delete()
+            for m in measurements:
+                db.session.add(
+                    SampleMeasurement(
+                        sample_id=sample.sample_id,
+                        parameter=m["parameter"],
+                        value=m["value"],
+                        unit=m["unit"],
+                        original_value=m["original_value"],
+                        original_unit=m["original_unit"],
+                        method=m["method"],
+                        qc_status=m["qc_status"],
+                        qc_message=m["qc_message"],
+                    )
+                )
+            db.session.commit()
+
+            for w in sample_warnings:
+                flash(w, "warning")
+            flash(f"Water quality parameters validated & saved for '{sample.sample_code}'.", "success")
+            return redirect(url_for("sample_detail", sample_id=sample.sample_id))
+
+        return render_template(
+            "enter_water_quality.html",
+            sample=sample,
+            existing=sample.measurement_map,
         )
 
     @app.route("/samples/<int:sample_id>/delete", methods=["POST"])

@@ -1,0 +1,131 @@
+{% extends "app_shell.html" %}
+{% set active_nav = 'new_sample' %}
+{% block title %}Sample Details — AquaTwin{% endblock %}
+{% block header_icon %}
+  <div class="topbar-icon-badge"><i class="bi bi-funnel"></i></div>
+{% endblock %}
+{% block page_title %}Sample Details{% endblock %}
+{% block page_subtitle %}Review and manage the selected sample.{% endblock %}
+
+{% block content %}
+<div class="dash-card mx-auto" style="max-width: 920px;">
+  <!-- Header row -->
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-3 mb-3 border-bottom">
+    <div class="d-flex align-items-center gap-3">
+      <div
+        class="d-inline-flex align-items-center justify-content-center rounded-3"
+        style="width: 40px; height: 40px; background: #e8f8f5; color: #0b6f70; font-size: 1.25rem;"
+      >
+        <i class="bi bi-funnel"></i>
+      </div>
+      <h2 class="h5 fw-bold mb-0">Sample: {{ sample.sample_code }}</h2>
+      {% if measurements | length == 0 %}
+        <span class="badge rounded-pill bg-primary-subtle text-primary px-3 py-1">Draft</span>
+      {% elif sample.status == 'needs_review' %}
+        <span class="status-pill-warn" style="font-size: 0.78rem; padding: 0.25rem 0.75rem;">In Review</span>
+      {% else %}
+        <span class="range-badge-ok">Completed</span>
+      {% endif %}
+    </div>
+
+    <form
+      method="post"
+      action="{{ url_for('sample_delete', sample_id=sample.sample_id) }}"
+      onsubmit="return confirm('Delete sample {{ sample.sample_code }}?');"
+    >
+      <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+        <i class="bi bi-trash"></i> Delete
+      </button>
+    </form>
+  </div>
+
+  <!-- Metadata Grid -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <div class="d-flex align-items-center gap-2 text-muted small mb-1">
+        <i class="bi bi-calendar3"></i> Date
+      </div>
+      <div class="fw-semibold">{{ sample.sample_date.strftime('%d %b %Y') }}</div>
+    </div>
+    <div class="col-md-6">
+      <div class="d-flex align-items-center gap-2 text-muted small mb-1">
+        <i class="bi bi-clock"></i> Time
+      </div>
+      <div class="fw-semibold">{{ sample_time or "—" }}</div>
+    </div>
+    <div class="col-md-6">
+      <div class="d-flex align-items-center gap-2 text-muted small mb-1">
+        <i class="bi bi-geo-alt"></i> Sampling Point
+      </div>
+      <div class="border rounded-3 px-3 py-2 bg-light small fw-semibold">
+        {{ sample.sampling_point }}
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="d-flex align-items-center gap-2 text-muted small mb-1">
+        <i class="bi bi-funnel"></i> Type
+      </div>
+      <div class="border rounded-3 px-3 py-2 bg-light small fw-semibold">
+        {% if sample.sample_stage == 'post_treatment' %}
+          Post-Treatment Water
+        {% elif sample.sample_stage == 'intermediate' %}
+          Intermediate Stage
+        {% else %}
+          Raw Wastewater
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if measurements %}
+    <div class="mb-4">
+      <h3 class="h6 fw-bold mb-2">Recorded Water Quality Parameters</h3>
+      <div class="table-responsive">
+        <table class="table param-table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Parameter</th>
+              <th>Value</th>
+              <th>Unit</th>
+              <th>Status</th>
+              <th>QC Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in measurements %}
+              <tr>
+                <td class="fw-semibold">{{ m.parameter }}</td>
+                <td class="fw-bold">{{ m.value }}</td>
+                <td>{{ m.unit }}</td>
+                <td>
+                  {% if m.qc_status == 'ok' %}
+                    <span class="range-badge-ok"><i class="bi bi-check-circle-fill"></i> OK</span>
+                  {% elif m.qc_status == 'warning' %}
+                    <span class="status-pill-warn" style="font-size: 0.74rem; padding: 0.2rem 0.6rem;">Warning</span>
+                  {% else %}
+                    <span class="range-badge-bad">Error</span>
+                  {% endif %}
+                </td>
+                <td class="text-muted small">{{ m.qc_message or "Within typical range" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Bottom Action -->
+  <div class="d-flex justify-content-end gap-2 pt-2">
+    <a
+      href="{{ url_for('sample_water_quality', sample_id=sample.sample_id) }}"
+      class="btn fw-semibold rounded-3 px-4 py-2 d-inline-flex align-items-center gap-2"
+      style="background: #dff4f2; color: #085657; border: 1.5px solid #9fd8d2;"
+    >
+      <i class="bi bi-pencil"></i>
+      {{ 'Update Water Quality' if measurements else 'Enter Water Quality' }}
+      <i class="bi bi-arrow-right"></i>
+    </a>
+  </div>
+</div>
+{% endblock %}

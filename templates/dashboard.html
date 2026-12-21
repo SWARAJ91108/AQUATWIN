@@ -1,221 +1,161 @@
-{% extends "base.html" %}
+{% extends "app_shell.html" %}
+{% set active_nav = 'dashboard' %}
 {% block title %}Dashboard — AquaTwin{% endblock %}
-{% block page_title %}Dashboard{% endblock %}
-{% block page_subtitle %}Overview for {{ active_facility.facility_name }} ({{ active_facility.location }}){% endblock %}
+{% block page_title %}Welcome, {{ (current_user.name.split()[0] if current_user.is_authenticated else preview_user|default('Swaraj')) }} &#128075;{% endblock %}
+{% block page_subtitle %}Monitor, analyze, and optimize your wastewater treatment.{% endblock %}
 
 {% block content %}
+<!-- ==================== 4 KPI Cards ==================== -->
 <div class="row g-3 mb-4">
   <div class="col-6 col-xl-3">
-    <div class="card-clean kpi-card">
-      <div class="kpi-label">Total Samples</div>
-      <div class="kpi-value">{{ analytics.kpis.total_samples }}</div>
-      <div class="small text-muted">
-        {{ analytics.kpis.raw_samples }} raw &middot; {{ analytics.kpis.post_treatment_samples }} post-treatment
+    <div class="dash-card d-flex align-items-center gap-3 py-3">
+      <div
+        class="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+        style="width: 52px; height: 52px; background: #e6f6fc; color: #0284c7; font-size: 1.5rem;"
+      >
+        <i class="bi bi-droplet"></i>
+      </div>
+      <div>
+        <div class="kpi-mini-label">Total Samples</div>
+        <div class="fw-bold fs-2 lh-1">{{ total_samples }}</div>
       </div>
     </div>
   </div>
+
   <div class="col-6 col-xl-3">
-    <div class="card-clean kpi-card">
-      <div class="kpi-label">Flagged for Review</div>
-      <div class="kpi-value {% if analytics.kpis.flagged_samples > 0 %}text-warning{% endif %}">
-        {{ analytics.kpis.flagged_samples }}
+    <div class="dash-card d-flex align-items-center gap-3 py-3">
+      <div
+        class="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+        style="width: 52px; height: 52px; background: #e6f7ee; color: #16a34a; font-size: 1.5rem;"
+      >
+        <i class="bi bi-check-circle"></i>
       </div>
-      <div class="small text-muted">QC range / consistency alerts</div>
+      <div>
+        <div class="kpi-mini-label">Completed</div>
+        <div class="fw-bold fs-2 lh-1">{{ completed_count }}</div>
+      </div>
     </div>
   </div>
+
   <div class="col-6 col-xl-3">
-    <div class="card-clean kpi-card">
-      <div class="kpi-label">Recorded Volume</div>
-      <div class="kpi-value">{{ "{:,.1f}".format(analytics.kpis.total_volume_m3) }}</div>
-      <div class="small text-muted">m³ across saved samples</div>
+    <div class="dash-card d-flex align-items-center gap-3 py-3">
+      <div
+        class="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+        style="width: 52px; height: 52px; background: #f3e8ff; color: #7c3aed; font-size: 1.45rem;"
+      >
+        <i class="bi bi-funnel"></i>
+      </div>
+      <div>
+        <div class="kpi-mini-label">In Review</div>
+        <div class="fw-bold fs-2 lh-1">{{ review_count }}</div>
+      </div>
     </div>
   </div>
+
   <div class="col-6 col-xl-3">
-    <div class="card-clean kpi-card">
-      <div class="kpi-label">Tracked Parameters</div>
-      <div class="kpi-value">{{ analytics.param_stats | length }}</div>
-      <div class="small text-muted">of {{ supported_parameters | length }} standard indicators</div>
+    <div class="dash-card d-flex align-items-center gap-3 py-3">
+      <div
+        class="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+        style="width: 52px; height: 52px; background: #e6f7ee; color: #1ea86e; font-size: 1.5rem;"
+      >
+        <i class="bi bi-recycle"></i>
+      </div>
+      <div>
+        <div class="kpi-mini-label">Reuse Suitable</div>
+        <div class="fw-bold fs-2 lh-1">{{ reuse_suitable_count }}</div>
+      </div>
     </div>
   </div>
 </div>
 
-{% if not analytics.has_data %}
-  <div class="card-clean p-5 text-center mb-4">
-    <i class="bi bi-cloud-upload fs-1 text-secondary opacity-50 d-block mb-2"></i>
-    <h2 class="h5 fw-bold">No water-quality samples recorded yet</h2>
-    <p class="text-muted mx-auto" style="max-width: 520px;">
-      Add a sample manually or upload your real wastewater CSV dataset. AquaTwin will validate units,
-      flag unusual readings, and populate trend charts strictly from your measured records.
-    </p>
-    <div class="d-flex justify-content-center gap-2 flex-wrap">
-      <a href="{{ url_for('sample_upload') }}" class="btn btn-aqua">
-        <i class="bi bi-cloud-upload"></i> Upload CSV Dataset
-      </a>
-      <a href="{{ url_for('sample_new') }}" class="btn btn-outline-aqua">
-        <i class="bi bi-plus-circle"></i> Add Sample Manually
-      </a>
-    </div>
-  </div>
-{% else %}
-  <div class="row g-4 mb-4">
-    <div class="col-lg-8">
-      <div class="card-clean p-4 h-100">
-        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-          <div>
-            <h2 class="h6 fw-bold mb-0">Parameter Trend Over Time</h2>
-            <div class="small text-muted">Daily mean of recorded values</div>
-          </div>
-          <select id="trendParamSelect" class="form-select form-select-sm" style="width: auto;">
-            {% for key, series in analytics.trend_series.items() %}
-              <option value="{{ key }}">{{ series.label }} ({{ series.unit }})</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="chart-box">
-          <canvas id="trendChart"></canvas>
-        </div>
+<!-- ==================== Recent Samples + Quick Actions ==================== -->
+<div class="row g-4 align-items-start">
+  <div class="col-lg-8">
+    <div class="dash-card">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="dash-card-title">Recent Samples</h2>
+        <a
+          href="{{ url_for('samples_list') }}"
+          class="text-decoration-none small fw-bold"
+          style="color: #0b6f70;"
+        >
+          View All <i class="bi bi-arrow-right"></i>
+        </a>
       </div>
-    </div>
 
-    <div class="col-lg-4">
-      <div class="card-clean p-4 h-100">
-        <h2 class="h6 fw-bold mb-1">QC Review Queue</h2>
-        <div class="small text-muted mb-3">Samples needing lab verification</div>
-        {% if flagged_samples %}
-          <div class="d-flex flex-column gap-2">
-            {% for s in flagged_samples %}
-              <a
-                href="{{ url_for('sample_detail', sample_id=s.sample_id) }}"
-                class="text-decoration-none border rounded-3 p-2 d-flex justify-content-between align-items-center text-dark"
-              >
-                <div>
-                  <div class="fw-semibold small">{{ s.sample_code }}</div>
-                  <div class="text-muted" style="font-size: 0.75rem;">
-                    {{ s.sample_date.isoformat() }} &middot; {{ s.sampling_point }}
-                  </div>
-                </div>
-                <span class="badge bg-warning text-dark">{{ s.warning_count }} flag(s)</span>
-              </a>
-            {% endfor %}
-          </div>
-        {% else %}
-          <div class="text-muted small py-4 text-center">
-            <i class="bi bi-check-circle text-success fs-4 d-block mb-1"></i>
-            No flagged samples in this facility.
-          </div>
-        {% endif %}
-      </div>
-    </div>
-  </div>
-{% endif %}
-
-<div class="card-clean p-4">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="h6 fw-bold mb-0">Recent Samples</h2>
-    <a href="{{ url_for('samples_list') }}" class="btn btn-sm btn-outline-aqua">View all</a>
-  </div>
-
-  {% if recent_samples %}
-    <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0 small">
-        <thead class="table-light">
-          <tr>
-            <th>Code</th>
-            <th>Date</th>
-            <th>Sampling Point</th>
-            <th>Stage</th>
-            <th>Measurements</th>
-            <th>Status</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for s in recent_samples %}
+      <div class="table-responsive">
+        <table class="table param-table align-middle mb-0">
+          <thead>
             <tr>
-              <td class="fw-semibold">{{ s.sample_code }}</td>
-              <td>{{ s.sample_date.isoformat() }}</td>
-              <td>{{ s.sampling_point }}</td>
-              <td>
-                {% if s.sample_stage == 'post_treatment' %}
-                  <span class="badge badge-stage-post">Post-treatment</span>
-                {% elif s.sample_stage == 'intermediate' %}
-                  <span class="badge badge-stage-intermediate">Intermediate</span>
-                {% else %}
-                  <span class="badge badge-stage-raw">Raw</span>
-                {% endif %}
-              </td>
-              <td>{{ s.measurements | length }}</td>
-              <td>
-                {% if s.status == 'needs_review' %}
-                  <span class="badge bg-warning text-dark">Needs review</span>
-                {% else %}
-                  <span class="badge bg-success-subtle text-success">Valid</span>
-                {% endif %}
-              </td>
-              <td class="text-end">
-                <a
-                  href="{{ url_for('sample_detail', sample_id=s.sample_id) }}"
-                  class="btn btn-sm btn-light border"
-                >
-                  Open
-                </a>
-              </td>
+              <th>Sample ID</th>
+              <th>Date</th>
+              <th>Status</th>
+              <th class="text-end">Action</th>
             </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {% if recent_samples %}
+              {% for s in recent_samples %}
+                <tr>
+                  <td class="fw-semibold">{{ s.sample_code }}</td>
+                  <td>{{ s.sample_date.strftime('%d %b %Y') }}</td>
+                  <td>
+                    {% if s.measurements | length == 0 %}
+                      <span class="badge rounded-pill bg-primary-subtle text-primary px-3 py-1">Draft</span>
+                    {% elif s.status == 'needs_review' %}
+                      <span class="status-pill-warn" style="font-size: 0.75rem; padding: 0.22rem 0.65rem;">In Review</span>
+                    {% else %}
+                      <span class="range-badge-ok">Completed</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end">
+                    <a
+                      href="{{ url_for('sample_detail', sample_id=s.sample_id) }}"
+                      class="btn btn-sm btn-light border rounded-pill px-3"
+                    >
+                      Open
+                    </a>
+                  </td>
+                </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="4" class="text-center text-muted py-4">
+                  No samples yet. Click <strong>New Sample</strong> to create your first sample!
+                </td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
     </div>
-  {% else %}
-    <div class="text-muted small">No samples recorded yet.</div>
-  {% endif %}
+  </div>
+
+  <div class="col-lg-4">
+    <div class="dash-card">
+      <h2 class="dash-card-title mb-3">Quick Actions</h2>
+      <div class="d-flex flex-column gap-2">
+        <a
+          href="{{ url_for('sample_new') }}"
+          class="btn d-flex align-items-center gap-2 text-start fw-semibold rounded-3 py-2 px-3"
+          style="background: #dff4f2; color: #085657; border: 1px solid #bfe7e3;"
+        >
+          <i class="bi bi-plus-lg"></i> New Sample
+        </a>
+        <a
+          href="{{ url_for('roadmap') }}"
+          class="btn btn-light border d-flex align-items-center gap-2 text-start fw-semibold rounded-3 py-2 px-3"
+        >
+          <i class="bi bi-file-earmark-text"></i> My Reports
+        </a>
+        <a
+          href="{{ url_for('analytics_view') }}"
+          class="btn btn-light border d-flex align-items-center gap-2 text-start fw-semibold rounded-3 py-2 px-3"
+        >
+          <i class="bi bi-graph-up-arrow"></i> Analytics
+        </a>
+      </div>
+    </div>
+  </div>
 </div>
-{% endblock %}
-
-{% block scripts %}
-{% if analytics.has_data %}
-<script>
-  const trendData = {{ analytics.trend_series | tojson }};
-  const selectEl = document.getElementById("trendParamSelect");
-  const ctx = document.getElementById("trendChart");
-  let chartInstance = null;
-
-  function renderTrend(paramKey) {
-    const series = trendData[paramKey];
-    if (!series) return;
-    if (chartInstance) chartInstance.destroy();
-    chartInstance = new Chart(ctx, {
-      type: "line",
-      data: {
-        labels: series.dates,
-        datasets: [{
-          label: `${series.label} (${series.unit})`,
-          data: series.values,
-          borderColor: "#0d7377",
-          backgroundColor: "rgba(13, 115, 119, 0.12)",
-          tension: 0.25,
-          fill: true,
-          pointRadius: 4,
-          pointBackgroundColor: "#0d7377"
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: true, position: "top" }
-        },
-        scales: {
-          y: { beginAtZero: false, grid: { color: "#eef2f5" } },
-          x: { grid: { display: false } }
-        }
-      }
-    });
-  }
-
-  if (selectEl && selectEl.value) {
-    renderTrend(selectEl.value);
-    selectEl.addEventListener("change", () => renderTrend(selectEl.value));
-  }
-</script>
-{% endif %}
 {% endblock %}

@@ -1,0 +1,88 @@
+{% extends "app_shell.html" %}
+{% set active_nav = 'new_sample' %}
+{% block title %}New Sample — AquaTwin{% endblock %}
+{% block header_icon %}
+  <div class="topbar-icon-badge"><i class="bi bi-funnel"></i></div>
+{% endblock %}
+{% block page_title %}New Sample{% endblock %}
+{% block page_subtitle %}Create a new wastewater sample for analysis.{% endblock %}
+
+{% block content %}
+<div class="dash-card mx-auto" style="max-width: 920px;">
+  <form method="post" action="{{ url_for('sample_new') }}">
+    <div class="row g-4">
+      <div class="col-md-7">
+        <label class="dash-label" for="sample_code">
+          Sample Name <span class="text-danger">*</span>
+        </label>
+        <input
+          type="text"
+          id="sample_code"
+          name="sample_code"
+          class="form-control dash-input py-2"
+          placeholder="e.g., STP-001"
+          required
+          autofocus
+        />
+      </div>
+
+      <div class="col-md-5">
+        <label class="dash-label" for="sample_date">
+          Date <span class="text-danger">*</span>
+        </label>
+        <input
+          type="date"
+          id="sample_date"
+          name="sample_date"
+          class="form-control dash-input py-2"
+          value="{{ today_iso }}"
+          required
+        />
+      </div>
+
+      <div class="col-md-7">
+        <label class="dash-label" for="sampling_point">
+          Sampling Point <span class="text-danger">*</span>
+        </label>
+        <select
+          id="sampling_point"
+          name="sampling_point"
+          class="form-select dash-select py-2"
+          required
+        >
+          <option value="" selected disabled>Select sampling point...</option>
+          <option value="Inlet Sump">Inlet Sump</option>
+          <option value="Primary Clarifier">Primary Clarifier</option>
+          <option value="Aeration Tank">Aeration Tank</option>
+          <option value="Secondary Clarifier">Secondary Clarifier</option>
+          <option value="Final Outlet">Final Outlet</option>
+          {% if active_facility %}
+            {% for pt in active_facility.sampling_point_list %}
+              <option value="{{ pt }}">{{ pt }}</option>
+            {% endfor %}
+          {% endif %}
+        </select>
+      </div>
+
+      <div class="col-md-5">
+        <label class="dash-label" for="sample_time">
+          Time <span class="text-danger">*</span>
+        </label>
+        <input
+          type="time"
+          id="sample_time"
+          name="sample_time"
+          class="form-control dash-input py-2"
+          required
+        />
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-end mt-4 pt-2">
+      <button type="submit" class="btn-analyze" style="width: auto; padding: 0.72rem 2.2rem;">
+        Create Sample <i class="bi bi-arrow-right"></i>
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}
