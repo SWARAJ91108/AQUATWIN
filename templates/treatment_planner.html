@@ -10,18 +10,55 @@
 {% block page_subtitle %}Compare estimated treatment scenarios for Sample: {{ sample.sample_code }} ({{ sample.sampling_point }}){% endblock %}
 
 {% block content %}
+<!-- ==================== AI Recommendation Card ==================== -->
+{% set rec = scenarios | selectattr('is_recommended') | first | default(None) %}
+{% if rec %}
+<div class="dash-card mb-4" style="border: 2px solid #0b6f70; background: linear-gradient(135deg, #f0fbfa 0%, #ffffff 65%);">
+  <div class="row g-3 align-items-center">
+    <div class="col-lg-9">
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <span class="badge rounded-pill text-white" style="background: #0b6f70;">
+          <i class="bi bi-stars me-1"></i> AI Recommendation
+        </span>
+        <span class="small text-muted">Balance Score: <strong>{{ rec.balance_score }} / 100</strong></span>
+      </div>
+      <h2 class="h4 fw-bold mb-1">{{ rec.name }} — <span style="color: #0b6f70;">{{ rec.type }}</span></h2>
+      <div class="small fw-semibold mb-1">Reason:</div>
+      <ul class="small text-muted mb-0 ps-3">
+        {% for reason in rec.recommendation_reasons %}
+          <li>{{ reason }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="col-lg-3 text-lg-end">
+      <form method="post" action="{{ url_for('select_treatment_scenario', sample_id=sample.sample_id) }}">
+        <input type="hidden" name="scenario_key" value="{{ rec.key }}" />
+        <button type="submit" class="btn-analyze">
+          Use Recommended <i class="bi bi-arrow-right"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <!-- ==================== Horizontal Scenario Rows ==================== -->
 <div class="d-flex flex-column gap-3 mb-4">
   {% for sc in scenarios %}
-    <div class="dash-card">
+    <div class="dash-card" {% if sc.is_recommended %}style="border: 1.8px solid #0b6f70;"{% endif %}>
       <div class="row g-3 align-items-center">
         <!-- Left: Plain-English Description -->
         <div class="col-lg-5">
-          <div class="d-flex align-items-center gap-2 mb-1">
+          <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
             <span class="badge rounded-pill" style="background: #dff4f2; color: #085657;">
               {{ sc.category }}
             </span>
-            <span class="small text-muted">n={{ sc.sample_count }} samples</span>
+            {% if sc.is_recommended %}
+              <span class="badge rounded-pill bg-success text-white">
+                <i class="bi bi-check-circle me-1"></i> Recommended
+              </span>
+            {% endif %}
+            <span class="small text-muted">Score: <strong>{{ sc.balance_score }}</strong> &middot; n={{ sc.sample_count }}</span>
           </div>
           <h2 class="h5 fw-bold mb-0">{{ sc.name }}</h2>
           <div class="small fw-semibold mb-2" style="color: #0b6f70;">{{ sc.type }}</div>
@@ -90,7 +127,29 @@
   {% endfor %}
 </div>
 
-<!-- ==================== Side-by-Side Table ==================== -->
+<!-- ==================== Visual Comparison Charts ==================== -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="dash-card h-100">
+      <h3 class="h6 fw-bold mb-2">Estimated Cost (₹/m³)</h3>
+      <div style="position: relative; height: 210px;"><canvas id="costChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="dash-card h-100">
+      <h3 class="h6 fw-bold mb-2">Energy Usage (kWh/m³)</h3>
+      <div style="position: relative; height: 210px;"><canvas id="energyChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="dash-card h-100">
+      <h3 class="h6 fw-bold mb-2">Water Recovery (%)</h3>
+      <div style="position: relative; height: 210px;"><canvas id="recoveryChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Quick Table ==================== -->
 <div class="dash-card mb-3">
   <h2 class="dash-card-title mb-3">Quick Comparison Table</h2>
   <div class="table-responsive">
@@ -99,17 +158,18 @@
         <tr>
           <th>Scenario</th>
           <th>Process</th>
-          <th>Pred. BOD (mg/L)</th>
-          <th>Pred. COD (mg/L)</th>
-          <th>Pred. TSS (mg/L)</th>
-          <th>Est. Cost (₹/m³)</th>
-          <th>Est. Energy (kWh/m³)</th>
-          <th>Est. Recovery (%)</th>
+          <th>Pred. BOD</th>
+          <th>Pred. COD</th>
+          <th>Pred. TSS</th>
+          <th>Cost (₹/m³)</th>
+          <th>Energy (kWh/m³)</th>
+          <th>Recovery</th>
+          <th>Score</th>
         </tr>
       </thead>
       <tbody>
         {% for sc in scenarios %}
-          <tr>
+          <tr {% if sc.is_recommended %}class="table-success"{% endif %}>
             <td class="fw-semibold">{{ sc.name }}</td>
             <td class="small text-muted">{{ sc.type }}</td>
             <td>{{ sc.predictions.Treated_BOD_mg_L }}</td>
@@ -118,6 +178,7 @@
             <td>&#8377; {{ sc.cost_per_m3 if sc.cost_per_m3 is not none else '—' }}</td>
             <td>{{ sc.energy_kwh_per_m3 if sc.energy_kwh_per_m3 is not none else '—' }}</td>
             <td class="fw-semibold text-success">{{ sc.recovery_pct if sc.recovery_pct is not none else '—' }}%</td>
+            <td class="fw-bold">{{ sc.balance_score }}</td>
           </tr>
         {% endfor %}
       </tbody>
@@ -125,9 +186,10 @@
   </div>
 
   <div class="dash-disclaimer">
-    <strong>Source &amp; disclaimer:</strong> Cost, energy, and recovery averages are computed directly from
-    <code>data/aquatwin_wastewater_dataset.csv</code> (group mean per treatment type), and predicted outputs
-    come from your Run 2 ML models. These are scenario estimates — not engineering design instructions.
+    <strong>Source &amp; assumptions:</strong> Cost, energy, and recovery averages come directly from
+    <code>data/aquatwin_wastewater_dataset.csv</code> (group mean per treatment type), and predicted
+    outputs come from your trained ML models. Balance score weights: 45% water quality, 20% cost, 15% energy,
+    20% recovery. Recommendations are decision-support estimates — not engineering design instructions.
   </div>
 </div>
 
@@ -136,4 +198,34 @@
     <i class="bi bi-arrow-left"></i> Back to ML Results
   </a>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  const labels = {{ scenarios | map(attribute='category') | list | tojson }};
+  const costVals = {{ scenarios | map(attribute='cost_per_m3') | list | tojson }};
+  const energyVals = {{ scenarios | map(attribute='energy_kwh_per_m3') | list | tojson }};
+  const recoveryVals = {{ scenarios | map(attribute='recovery_pct') | list | tojson }};
+
+  function makeBar(canvasId, label, data, color) {
+    new Chart(document.getElementById(canvasId), {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [{ label, data, backgroundColor: color, borderRadius: 6 }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, grid: { color: "#eef2f5" } }, x: { grid: { display: false } } }
+      }
+    });
+  }
+
+  makeBar("costChart", "Cost (₹/m³)", costVals, "#0b6f70");
+  makeBar("energyChart", "Energy (kWh/m³)", energyVals, "#0284c7");
+  makeBar("recoveryChart", "Recovery (%)", recoveryVals, "#1ea86e");
+</script>
 {% endblock %}

@@ -1,0 +1,128 @@
+[
+  {
+    "id": "kb-ph-basics",
+    "topic": "Water Quality",
+    "title": "pH in Wastewater Treatment",
+    "source": "AquaTwin Water Quality Guide",
+    "content": "pH measures how acidic (below 7), neutral (7), or alkaline (above 7) wastewater is. Biological treatment bacteria operate best within pH 6.5 to 8.5. Extreme pH values inhibit microbial activity, corrode piping or concrete, and reduce disinfection efficiency."
+  },
+  {
+    "id": "kb-ph-high",
+    "topic": "Water Quality",
+    "title": "Causes and Risks of High pH",
+    "source": "AquaTwin Water Quality Guide",
+    "content": "High pH (above 8.5, alkaline) is commonly caused by detergents, caustic cleaning agents, lime dosing, textile dyeing baths, or chemical industrial discharges. High pH can cause scaling, ammonia toxicity increases, and weak biological treatment performance. Controlled acid neutralization is typically evaluated before biological stages."
+  },
+  {
+    "id": "kb-ph-low",
+    "topic": "Water Quality",
+    "title": "Causes and Risks of Low pH",
+    "source": "AquaTwin Water Quality Guide",
+    "content": "Low pH (below 6.5, acidic) is commonly caused by acidic industrial effluents, food or dairy fermentation, or biological nitrification consuming alkalinity. Acidic water corrodes pipes, pumps, and tanks and suppresses treatment bacteria. Alkaline adjustment using lime or sodium hydroxide is typically reviewed."
+  },
+  {
+    "id": "kb-bod",
+    "topic": "Water Quality",
+    "title": "Biochemical Oxygen Demand (BOD)",
+    "source": "AquaTwin Water Quality Guide",
+    "content": "BOD measures the amount of dissolved oxygen microorganisms consume while breaking down biodegradable organic matter, commonly measured over 5 days at 20 degrees Celsius (BOD5). High BOD indicates heavy biodegradable waste. Discharging high-BOD water depletes dissolved oxygen in rivers and harms aquatic life."
+  },
+  {
+    "id": "kb-cod",
+    "topic": "Water Quality",
+    "title": "Chemical Oxygen Demand (COD)",
+    "source": "AquaTwin Water Quality Guide",
+    "content": "COD measures the total oxygen equivalent required to chemically oxidize both biodegradable and non-biodegradable substances in wastewater. High COD often points to concentrated organic waste, oils, grease, dyes, surfactants, or industrial chemicals. Because COD captures non-biodegradable matter too, COD is typically equal to or higher than BOD."
+  },
+  {
+    "id": "kb-bod-cod-ratio",
+    "topic": "Water Quality",
+    "title": "Difference Between BOD and COD and the BOD/COD Ratio",
+    "source": "AquaTwin Process Reference",
+    "content": "BOD tracks biodegradable organic matter eaten by bacteria, while COD tracks both biodegradable and chemically oxidizable matter. The BOD-to-COD ratio indicates biodegradability: 0.4 or higher means wastewater is generally suitable for biological treatment; 0.25 to 0.4 is moderately biodegradable; below 0.25 suggests refractory industrial chemicals that often require chemical or membrane treatment."
+  },
+  {
+    "id": "kb-tss",
+    "topic": "Water Quality",
+    "title": "Total Suspended Solids (TSS)",
+    "source": "AquaTwin Water Quality Guide",
+    "content": "TSS measures visible floating or suspended solid particles such as silt, organic debris, and biomass. High TSS makes water cloudy, clogs filters and irrigation nozzles, increases sludge load, and shields microbes from UV or chlorine disinfection. Sedimentation, dissolved air flotation, sand filtration, and ultrafiltration remove TSS effectively."
+  },
+  {
+    "id": "kb-tds",
+    "topic": "Water Quality",
+    "title": "Total Dissolved Solids (TDS) and Reuse Impact",
+    "source": "AquaTwin Water Quality Guide",
+    "content": "TDS measures dissolved salts, minerals, and ions in water. Conventional biological treatment removes very little TDS. High TDS can damage plants and soil salinity in irrigation, cause scaling or corrosion in cooling towers, and usually requires Reverse Osmosis (RO) membranes when significant salt reduction is needed."
+  },
+  {
+    "id": "kb-nh3n",
+    "topic": "Water Quality",
+    "title": "Ammoniacal Nitrogen (NH3-N)",
+    "source": "AquaTwin Water Quality Guide",
+    "content": "NH3-N represents ammonia nitrogen originating from domestic sewage, food waste, animal waste, or fertilizers. High ammonia causes odors, depletes dissolved oxygen via nitrification, and can be toxic to aquatic organisms. Controlled biological nitrification and denitrification stages reduce ammonia concentrations."
+  },
+  {
+    "id": "kb-primary-sed",
+    "topic": "Treatment Process",
+    "title": "Primary Sedimentation",
+    "source": "AquaTwin Treatment Knowledge Base",
+    "content": "Primary sedimentation slows wastewater flow inside a settling tank so dense suspended solids sink to the bottom as sludge while oil and grease float to the surface for skimming. It removes a substantial share of TSS at low cost and low energy consumption, preparing water for downstream biological treatment."
+  },
+  {
+    "id": "kb-asp",
+    "topic": "Treatment Process",
+    "title": "Activated Sludge Process (Secondary Treatment)",
+    "source": "AquaTwin Treatment Knowledge Base",
+    "content": "The Activated Sludge Process pumps air into an aeration tank containing beneficial microorganisms. The bacteria consume dissolved biodegradable waste, strongly lowering BOD and COD. Water then enters a secondary clarifier where biological flocs settle out, and part of the sludge is returned to keep the reactor active."
+  },
+  {
+    "id": "kb-tertiary",
+    "topic": "Treatment Process",
+    "title": "Tertiary Filtration and Disinfection",
+    "source": "AquaTwin Treatment Knowledge Base",
+    "content": "Tertiary treatment adds polishing steps after secondary treatment—such as sand filtration, activated carbon adsorption, and UV or chlorine disinfection. It removes fine suspended solids, color, residual organics, odors, and pathogens, making treated water much better suited for landscaping, gardening, and toilet flushing."
+  },
+  {
+    "id": "kb-ro-advanced",
+    "topic": "Treatment Process",
+    "title": "Advanced Treatment: Ultrafiltration and Reverse Osmosis (UF + RO)",
+    "source": "AquaTwin Treatment Knowledge Base",
+    "content": "Ultrafiltration (UF) blocks fine particles, bacteria, and colloidal solids, while Reverse Osmosis (RO) uses high pressure to push water through semi-permeable membranes that reject dissolved salts (TDS) and trace organics. Advanced treatment achieves the highest water purity but costs more in electricity, membrane maintenance, and concentrate management. It is not necessary when tertiary treatment already meets the non-potable reuse target."
+  },
+  {
+    "id": "kb-duration-energy",
+    "topic": "Treatment Operations",
+    "title": "Treatment Duration and Energy Optimization",
+    "source": "AquaTwin Operations Guide",
+    "content": "Increasing hydraulic retention time (treatment duration) generally gives microorganisms and settling tanks more contact time to lower BOD, COD, and TSS, but increases required tank volume, aeration runtime, and energy cost. Plants reduce energy consumption by controlling aeration blowers with dissolved oxygen sensors, installing variable-frequency drives (VFDs) on pumps, maintaining clean filters, and avoiding unnecessary over-treatment."
+  },
+  {
+    "id": "kb-high-cod-bod-tss",
+    "topic": "Treatment Recommendations",
+    "title": "Targeted Strategies for High BOD, COD, and TSS",
+    "source": "AquaTwin Process Reference",
+    "content": "High BOD is most effectively reduced by biological secondary treatment (activated sludge, SBR, MBBR) or membrane bioreactors. High COD benefits from biological treatment paired with coagulation, activated carbon filtration, or RO when non-biodegradable chemicals are present. High TSS is addressed first through primary sedimentation or dissolved air flotation followed by sand filtration or ultrafiltration."
+  },
+  {
+    "id": "kb-reuse-standards",
+    "topic": "Reuse Suitability",
+    "title": "Non-Potable Water Reuse Categories and Criteria",
+    "source": "AquaTwin Reuse Reference (Illustrative)",
+    "content": "Illustrative non-potable reuse categories include Gardening, Landscaping, Agricultural Irrigation, Industrial Cooling Water, and Toilet Flushing. Typical stricter targets apply to Toilet Flushing (lower BOD, COD, TSS, and NH3-N), while Industrial Cooling emphasizes lower TDS to prevent scaling. Any missing required laboratory parameter must mark the assessment Incomplete—never assume compliance."
+  },
+  {
+    "id": "kb-safety-rule",
+    "topic": "Safety & Governance",
+    "title": "Measured Verification and Decision-Support Boundary",
+    "source": "AquaTwin Project Blueprint",
+    "content": "AquaTwin is an educational and operational decision-support prototype. Machine learning predictions help compare scenarios and flag unusual readings for review, but ML estimates must never replace certified post-treatment laboratory testing (including microbiological checks) or local environmental permits. Always verify actual measured post-treatment values before any reuse."
+  },
+  {
+    "id": "kb-ml-models",
+    "topic": "AI & ML System",
+    "title": "How AquaTwin Uses Anomaly Detection and Clustering",
+    "source": "AquaTwin Project Blueprint",
+    "content": "Isolation Forest inspects combinations of raw water-quality measurements to flag unusual patterns for human verification rather than declaring contamination. K-Means clustering groups samples with similar measured characteristics to help operators explore water profiles. Regression models (Random Forest, Extra Trees, Gradient Boosting, XGBoost) estimate treated BOD, COD, and TSS along with held-out MAE, RMSE, and R2 evaluation metrics."
+  }
+]

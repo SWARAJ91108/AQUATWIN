@@ -1,0 +1,237 @@
+{% extends "app_shell.html" %}
+{% set active_nav = 'assistant' %}
+{% block title %}AI Assistant — AquaTwin{% endblock %}
+{% block header_icon %}
+  <div class="topbar-icon-badge" style="background: #dff4f2; color: #0b6f70;">
+    <i class="bi bi-chat-dots"></i>
+  </div>
+{% endblock %}
+{% block page_title %}AquaTwin AI Assistant{% endblock %}
+{% block page_subtitle %}Ask questions about water quality, ML results, treatment options, or reuse checks using your real sample data.{% endblock %}
+
+{% block head_extra %}
+<style>
+  .chat-layout {
+    display: grid;
+    grid-template-columns: 310px 1fr;
+    gap: 1rem;
+    min-height: 620px;
+  }
+  .q-sidebar {
+    max-height: 620px;
+    overflow-y: auto;
+  }
+  .q-chip {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: #f6fbfe;
+    border: 1px solid #dce8ee;
+    border-radius: 10px;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.78rem;
+    color: #0e1e38;
+    margin-bottom: 0.35rem;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .q-chip:hover {
+    background: #dff4f2;
+    border-color: #0b6f70;
+    color: #085657;
+  }
+  .chat-messages {
+    height: 455px;
+    overflow-y: auto;
+    padding: 1rem;
+    background: #f8fcff;
+    border: 1px solid #e2eef3;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .msg-bubble {
+    max-width: 82%;
+    padding: 0.7rem 0.95rem;
+    border-radius: 14px;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+  }
+  .msg-user {
+    align-self: flex-end;
+    background: #0b6f70;
+    color: #fff;
+    border-bottom-right-radius: 4px;
+  }
+  .msg-bot {
+    align-self: flex-start;
+    background: #fff;
+    color: #0e1e38;
+    border: 1px solid #dce6ec;
+    border-bottom-left-radius: 4px;
+    box-shadow: 0 3px 10px rgba(10, 48, 72, 0.05);
+  }
+  .msg-meta {
+    font-size: 0.7rem;
+    color: #64748b;
+    margin-bottom: 0.2rem;
+    font-weight: 600;
+  }
+  @media (max-width: 991px) {
+    .chat-layout {
+      grid-template-columns: 1fr;
+    }
+    .q-sidebar {
+      max-height: 260px;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="chat-layout">
+  <!-- Left: All 50 Suggested Questions -->
+  <div class="dash-card q-sidebar">
+    <div class="fw-bold mb-2">Quick Questions</div>
+    <div class="accordion accordion-flush" id="qAccordion">
+      {% for cat_name, questions in catalog.items() %}
+        <div class="accordion-item border-0">
+          <h2 class="accordion-header">
+            <button
+              class="accordion-button {% if not loop.first %}collapsed{% endif %} px-2 py-2 small fw-bold bg-transparent"
+              type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#cat-{{ loop.index }}"
+            >
+              {{ cat_name }}
+            </button>
+          </h2>
+          <div
+            id="cat-{{ loop.index }}"
+            class="accordion-collapse collapse {% if loop.first %}show{% endif %}"
+            data-bs-parent="#qAccordion"
+          >
+            <div class="accordion-body px-0 py-1">
+              {% for q in questions %}
+                <button type="button" class="q-chip" onclick="askQuestion(this.dataset.q)" data-q="{{ q }}">
+                  {{ q }}
+                </button>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Right: Chat Window -->
+  <div class="dash-card d-flex flex-column">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div class="fw-bold">Chat with AquaTwin Assistant</div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="small text-muted">Active Sample:</span>
+        <select id="chatSampleSelect" class="form-select form-select-sm" style="width: auto; min-width: 170px;">
+          {% if samples %}
+            {% for s in samples %}
+              <option value="{{ s.sample_id }}">{{ s.sample_code }} ({{ s.sample_date.strftime('%d %b') }})</option>
+            {% endfor %}
+          {% else %}
+            <option value="">No samples yet</option>
+          {% endif %}
+        </select>
+      </div>
+    </div>
+
+    <div class="chat-messages mb-3" id="chatMessages">
+      <div class="msg-bubble msg-bot">
+        <div class="msg-meta">AquaTwin Assistant</div>
+        Hi! I can answer questions about water quality, your sample readings,
+        treatment recommendations, scenario comparisons, and post-treatment reuse checks.
+        Click a question on the left or type below!
+      </div>
+    </div>
+
+    <form id="chatForm" class="d-flex gap-2" onsubmit="handleChatSubmit(event)">
+      <input
+        type="text"
+        id="chatInput"
+        class="form-control dash-input py-2"
+        placeholder="Ask a question about your wastewater sample..."
+        required
+      />
+      <button type="submit" class="btn-analyze" style="width: auto; padding: 0.55rem 1.4rem;">
+        Send <i class="bi bi-send ms-1"></i>
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const messagesBox = document.getElementById("chatMessages");
+  const inputEl = document.getElementById("chatInput");
+  const sampleSelect = document.getElementById("chatSampleSelect");
+
+  function formatMarkdownLite(text) {
+    return text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/`(.+?)`/g, "<code>$1</code>");
+  }
+
+  function addMessage(text, isUser, metaLabel, route, sources) {
+    const div = document.createElement("div");
+    div.className = "msg-bubble " + (isUser ? "msg-user" : "msg-bot");
+    if (isUser) {
+      div.textContent = text;
+    } else {
+      let badge = "";
+      if (route) {
+        const bg = route === "RAG" ? "#e6f6fc" : (route === "ML" ? "#e6f7ee" : "#fef3c7");
+        const fg = route === "RAG" ? "#0369a1" : (route === "ML" ? "#15803d" : "#b45309");
+        badge = ` <span style="background:${bg};color:${fg};padding:1px 7px;border-radius:999px;font-size:0.64rem;margin-left:6px;">${route}</span>`;
+      }
+      let srcHtml = "";
+      if (sources && sources.length) {
+        const items = sources.map(s => `${s.title} (${s.score})`).join(" · ");
+        srcHtml = `<div style="margin-top:8px;padding-top:6px;border-top:1px solid #eef2f5;font-size:0.71rem;color:#64748b;"><strong>RAG Sources:</strong> ${items}</div>`;
+      }
+      div.innerHTML = `<div class="msg-meta">${metaLabel || "AquaTwin Assistant"}${badge}</div>` + formatMarkdownLite(text) + srcHtml;
+    }
+    messagesBox.appendChild(div);
+    messagesBox.scrollTop = messagesBox.scrollHeight;
+  }
+
+  async function askQuestion(questionText) {
+    if (!questionText.trim()) return;
+    addMessage(questionText, true);
+    inputEl.value = "";
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: questionText,
+          sample_id: sampleSelect ? sampleSelect.value : null
+        })
+      });
+      const data = await res.json();
+      const label = data.category + (data.sample_code ? ` · ${data.sample_code}` : "");
+      addMessage(data.answer || "Sorry, I couldn't answer that.", false, label, data.route, data.sources);
+    } catch (err) {
+      addMessage("Connection error — please make sure Flask is running.", false);
+    }
+  }
+
+  function handleChatSubmit(e) {
+    e.preventDefault();
+    askQuestion(inputEl.value);
+  }
+</script>
+{% endblock %}

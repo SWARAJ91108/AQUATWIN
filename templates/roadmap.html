@@ -18,50 +18,50 @@
     </div>
   </div>
   <div class="col-md-6">
-    <div class="card-clean p-4 h-100">
+    <div class="card-clean p-4 h-100 border-success">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <h2 class="h6 fw-bold mb-0">Phase 3 — ML Prototype &amp; Anomaly Detection</h2>
-        <span class="badge bg-secondary">Next</span>
+        <span class="badge bg-success">Built</span>
       </div>
       <p class="small text-muted mb-0">
-        Train and evaluate Random Forest / XGBoost regression, K-Means water-profile clustering,
-        and Isolation Forest anomaly flags once your real CSV dataset is provided.
+        Gradient Boosting &amp; Random Forest regression (BOD, COD, TSS), K-Means water-profile clustering,
+        and Isolation Forest anomaly flags connected via <code>services/ml_service.py</code>.
       </p>
     </div>
   </div>
   <div class="col-md-6">
-    <div class="card-clean p-4 h-100">
+    <div class="card-clean p-4 h-100 border-success">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <h2 class="h6 fw-bold mb-0">Phase 4 — Treatment Scenario Planner</h2>
-        <span class="badge bg-secondary">Planned</span>
+        <span class="badge bg-success">Built</span>
       </div>
       <p class="small text-muted mb-0">
-        Compare candidate treatment trains using documented performance ranges, cost (₹/m³),
-        energy (kWh/m³), and recovery assumptions with full source attribution.
+        Horizontal comparison of Primary, Secondary, Tertiary, and Advanced scenarios with dataset-backed
+        cost (₹/m³), energy (kWh/m³), and recovery % saved to MySQL.
       </p>
     </div>
   </div>
   <div class="col-md-6">
-    <div class="card-clean p-4 h-100">
+    <div class="card-clean p-4 h-100 border-success">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <h2 class="h6 fw-bold mb-0">Phase 5 — Reuse Suitability Rules Engine</h2>
-        <span class="badge bg-secondary">Planned</span>
+        <span class="badge bg-success">Built</span>
       </div>
       <p class="small text-muted mb-0">
         Criterion-by-criterion checks of <strong>measured</strong> post-treatment values against
-        configured non-potable reuse standards (pass / fail / missing / not assessed).
+        non-potable reuse criteria (pass / fail / missing / incomplete) saved to MySQL.
       </p>
     </div>
   </div>
   <div class="col-md-12">
-    <div class="card-clean p-4">
+    <div class="card-clean p-4 border-success">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <h2 class="h6 fw-bold mb-0">Phase 6 — Sustainability Metrics &amp; PDF Reporting</h2>
-        <span class="badge bg-secondary">Planned</span>
+        <span class="badge bg-success">Built</span>
       </div>
       <p class="small text-muted mb-0">
-        Water recovery (%), verified freshwater offset (m³), energy intensity, cost/m³,
-        cited grid-emission estimates, and downloadable PDF summary reports.
+        Water recovery (%), estimated freshwater offset (m³), cost/m³, energy intensity,
+        report history (<code>/reports</code>), and print-to-PDF summary reports.
       </p>
     </div>
   </div>

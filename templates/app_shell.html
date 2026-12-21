@@ -77,6 +77,12 @@
           >
             <i class="bi bi-bar-chart-line"></i> Analytics
           </a>
+          <a
+            class="dash-nav-link {% if active_nav == 'assistant' %}active{% endif %}"
+            href="{{ url_for('assistant_page') }}"
+          >
+            <i class="bi bi-chat-dots"></i> AI Assistant
+          </a>
         </nav>
 
         <div class="dash-sidebar-bottom">

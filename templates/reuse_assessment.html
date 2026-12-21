@@ -7,12 +7,45 @@
   </div>
 {% endblock %}
 {% block page_title %}Reuse Suitability Assessment{% endblock %}
-{% block page_subtitle %}Measured post-treatment checks for Sample: {{ sample.sample_code }} (non-potable reuse only){% endblock %}
+{% block page_subtitle %}Actual measured post-treatment checks for Sample: {{ sample.sample_code }} (non-potable reuse only){% endblock %}
 
 {% block content %}
-<div class="d-flex flex-column gap-3 mb-4">
+<!-- ==================== Intended Reuse Purpose Selector ==================== -->
+<div class="dash-card mb-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+    <div>
+      <div class="fw-bold">Select Intended Reuse Purpose</div>
+      <div class="small text-muted">Filter to one purpose or view all 5 non-potable reuse checks below.</div>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2" id="purposeFilterBar">
+    <button
+      type="button"
+      class="btn btn-sm rounded-pill px-3 fw-semibold purpose-btn active"
+      style="background: #0b6f70; color: #fff; border: 1.5px solid #0b6f70;"
+      data-filter="all"
+      onclick="filterPurpose('all', this)"
+    >
+      All 5 Purposes
+    </button>
+    {% for item in assessments %}
+      <button
+        type="button"
+        class="btn btn-sm rounded-pill px-3 fw-semibold purpose-btn"
+        style="background: #fff; color: #0e1e38; border: 1.5px solid #d5e1e8;"
+        data-filter="{{ item.key }}"
+        onclick="filterPurpose('{{ item.key }}', this)"
+      >
+        {{ item.name }}
+      </button>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ==================== Reuse Assessment Cards ==================== -->
+<div class="d-flex flex-column gap-3 mb-4" id="reuseCardsWrap">
   {% for item in assessments %}
-    <div class="dash-card">
+    <div class="dash-card reuse-card" data-purpose="{{ item.key }}">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-3 mb-3 border-bottom">
         <div>
           <h2 class="h5 fw-bold mb-0">{{ item.name }}</h2>
@@ -35,8 +68,8 @@
             <tr>
               <th>Parameter</th>
               <th>Measured Post-Treatment</th>
-              <th>Configured Limit</th>
-              <th>Result</th>
+              <th>Applicable Limit</th>
+              <th>Status</th>
             </tr>
           </thead>
           <tbody>
@@ -57,7 +90,7 @@
                   {% elif chk.status == 'fail' %}
                     <span class="range-badge-bad"><i class="bi bi-x-circle-fill"></i> Fail</span>
                   {% else %}
-                    <span class="status-pill-warn" style="font-size: 0.74rem; padding: 0.2rem 0.6rem;">Missing</span>
+                    <span class="status-pill-warn" style="font-size: 0.74rem; padding: 0.2rem 0.6rem;">Missing / Incomplete</span>
                   {% endif %}
                 </td>
               </tr>
@@ -71,9 +104,10 @@
 
 <div class="dash-card py-3 mb-4">
   <div class="dash-disclaimer mt-0">
-    <strong>Important safety notice ({{ criteria_version }}):</strong> AquaTwin checks illustrative non-potable
-    reuse limits only. It does <strong>not</strong> certify water as safe, replace certified laboratory testing
-    (including pathogen/microbiological tests), or override local environmental regulations.
+    <strong>Important safety notice ({{ criteria_version }}):</strong> Every check above uses
+    <strong>actual measured post-treatment laboratory readings</strong> — never ML predictions alone.
+    AquaTwin is a decision-support prototype and does <strong>not</strong> certify water as safe,
+    replace certified microbiological/pathogen lab testing, or override local regulations.
   </div>
 </div>
 
@@ -85,4 +119,23 @@
     Next: Sustainability Report <i class="bi bi-arrow-right"></i>
   </a>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function filterPurpose(key, btn) {
+    document.querySelectorAll(".purpose-btn").forEach(b => {
+      b.style.background = "#fff";
+      b.style.color = "#0e1e38";
+      b.style.borderColor = "#d5e1e8";
+    });
+    btn.style.background = "#0b6f70";
+    btn.style.color = "#fff";
+    btn.style.borderColor = "#0b6f70";
+
+    document.querySelectorAll(".reuse-card").forEach(card => {
+      card.style.display = (key === "all" || card.dataset.purpose === key) ? "" : "none";
+    });
+  }
+</script>
 {% endblock %}

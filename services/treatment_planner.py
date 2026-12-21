@@ -88,7 +88,74 @@ def load_scenario_benchmarks():
     return benchmarks
 
 
-# 2. Run ML predictions for all 4 scenarios on the same raw sample
+def _normalize_low_good(value, min_val, max_val):
+    if value is None or max_val == min_val:
+        return 0.5
+    return max(0.0, min(1.0, (max_val - value) / (max_val - min_val)))
+
+
+def _normalize_high_good(value, min_val, max_val):
+    if value is None or max_val == min_val:
+        return 0.5
+    return max(0.0, min(1.0, (value - min_val) / (max_val - min_val)))
+
+
+# 2. Score scenarios transparently and pick the best balanced recommendation
+def recommend_best_scenario(scenarios):
+    if not scenarios:
+        return None
+
+    bod_vals = [s["predictions"]["Treated_BOD_mg_L"] for s in scenarios]
+    cod_vals = [s["predictions"]["Treated_COD_mg_L"] for s in scenarios]
+    tss_vals = [s["predictions"]["Treated_TSS_mg_L"] for s in scenarios]
+    costs = [s["cost_per_m3"] for s in scenarios if s["cost_per_m3"] is not None]
+    energies = [s["energy_kwh_per_m3"] for s in scenarios if s["energy_kwh_per_m3"] is not None]
+    recoveries = [s["recovery_pct"] for s in scenarios if s["recovery_pct"] is not None]
+
+    # Transparent weights: 45% water quality, 20% cost, 15% energy, 20% recovery
+    best = None
+    best_score = -1.0
+
+    for sc in scenarios:
+        q_bod = _normalize_low_good(sc["predictions"]["Treated_BOD_mg_L"], min(bod_vals), max(bod_vals))
+        q_cod = _normalize_low_good(sc["predictions"]["Treated_COD_mg_L"], min(cod_vals), max(cod_vals))
+        q_tss = _normalize_low_good(sc["predictions"]["Treated_TSS_mg_L"], min(tss_vals), max(tss_vals))
+        quality_score = (q_bod + q_cod + q_tss) / 3.0
+
+        cost_score = _normalize_low_good(sc["cost_per_m3"], min(costs), max(costs)) if costs else 0.5
+        energy_score = _normalize_low_good(sc["energy_kwh_per_m3"], min(energies), max(energies)) if energies else 0.5
+        recovery_score = _normalize_high_good(sc["recovery_pct"], min(recoveries), max(recoveries)) if recoveries else 0.5
+
+        total_score = round(
+            (0.45 * quality_score + 0.20 * cost_score + 0.15 * energy_score + 0.20 * recovery_score) * 100,
+            1,
+        )
+        sc["balance_score"] = total_score
+        sc["is_recommended"] = False
+
+        if total_score > best_score:
+            best_score = total_score
+            best = sc
+
+    if best:
+        best["is_recommended"] = True
+        reasons = []
+        bod_rem = best["removal_percentages"].get("BOD_Removal_Pct", 0)
+        cod_rem = best["removal_percentages"].get("COD_Removal_Pct", 0)
+        reasons.append(f"Strong estimated reduction in BOD (~{bod_rem}%) and COD (~{cod_rem}%).")
+        if best["energy_kwh_per_m3"] is not None:
+            reasons.append(f"Estimated energy usage of {best['energy_kwh_per_m3']} kWh/m³ (balanced against output quality).")
+        if best["cost_per_m3"] is not None and best["recovery_pct"] is not None:
+            reasons.append(
+                f"Estimated cost of ₹{best['cost_per_m3']}/m³ with ~{best['recovery_pct']}% water recovery."
+            )
+        reasons.append("Selected using transparent weighted scoring: 45% water quality, 20% cost, 15% energy, 20% recovery.")
+        best["recommendation_reasons"] = reasons
+
+    return best
+
+
+# 3. Run ML predictions for all 4 scenarios on the same raw sample
 def compare_scenarios(base_input):
 
     benchmarks = load_scenario_benchmarks()
@@ -115,6 +182,7 @@ def compare_scenarios(base_input):
             "description": sc["description"],
             "best_for": sc["best_for"],
             "predictions": ml_out["predictions"],
+            "confidence": ml_out["confidence"],
             "removal_percentages": ml_out["removal_percentages"],
             "cost_per_m3": bench["cost_per_m3"],
             "energy_kwh_per_m3": bench["energy_kwh_per_m3"],
@@ -122,4 +190,5 @@ def compare_scenarios(base_input):
             "sample_count": bench["sample_count"],
         })
 
+    recommend_best_scenario(results)
     return results

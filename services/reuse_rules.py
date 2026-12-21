@@ -1,19 +1,44 @@
-# Illustrative non-potable reuse criteria (for decision-support prototype only).
+# Illustrative non-potable reuse criteria (decision-support prototype only).
+# Checked STRICTLY against measured post-treatment lab readings — never ML predictions.
 # Always verify against your exact local/jurisdictional regulatory standard before real use.
 
-CRITERIA_VERSION = "illustrative-non-potable-v1.0"
+CRITERIA_VERSION = "illustrative-non-potable-v2.0"
 
 REUSE_APPLICATIONS = [
     {
-        "key": "landscaping",
-        "name": "Landscaping & Gardening",
-        "description": "Watering lawns, trees, gardens, and green belts (non-potable).",
+        "key": "gardening",
+        "name": "Gardening",
+        "description": "Home, campus, and ornamental plant watering (non-potable).",
         "limits": {
             "pH": {"label": "pH", "unit": "pH", "min": 6.5, "max": 8.5, "rule": "6.5 – 8.5"},
             "BOD": {"label": "BOD", "unit": "mg/L", "min": 0, "max": 20, "rule": "≤ 20 mg/L"},
             "COD": {"label": "COD", "unit": "mg/L", "min": 0, "max": 100, "rule": "≤ 100 mg/L"},
             "TSS": {"label": "TSS", "unit": "mg/L", "min": 0, "max": 30, "rule": "≤ 30 mg/L"},
             "TDS": {"label": "TDS", "unit": "mg/L", "min": 0, "max": 2100, "rule": "≤ 2,100 mg/L"},
+        },
+    },
+    {
+        "key": "agricultural_irrigation",
+        "name": "Agricultural Irrigation",
+        "description": "Controlled non-potable crop/farm irrigation (verify pathogen & salt limits locally).",
+        "limits": {
+            "pH": {"label": "pH", "unit": "pH", "min": 6.0, "max": 8.5, "rule": "6.0 – 8.5"},
+            "BOD": {"label": "BOD", "unit": "mg/L", "min": 0, "max": 30, "rule": "≤ 30 mg/L"},
+            "COD": {"label": "COD", "unit": "mg/L", "min": 0, "max": 120, "rule": "≤ 120 mg/L"},
+            "TSS": {"label": "TSS", "unit": "mg/L", "min": 0, "max": 35, "rule": "≤ 35 mg/L"},
+            "TDS": {"label": "TDS", "unit": "mg/L", "min": 0, "max": 2000, "rule": "≤ 2,000 mg/L"},
+        },
+    },
+    {
+        "key": "industrial_cooling",
+        "name": "Industrial Cooling",
+        "description": "Makeup water for cooling towers and selected non-potable industrial processes.",
+        "limits": {
+            "pH": {"label": "pH", "unit": "pH", "min": 6.5, "max": 8.5, "rule": "6.5 – 8.5"},
+            "BOD": {"label": "BOD", "unit": "mg/L", "min": 0, "max": 30, "rule": "≤ 30 mg/L"},
+            "COD": {"label": "COD", "unit": "mg/L", "min": 0, "max": 100, "rule": "≤ 100 mg/L"},
+            "TSS": {"label": "TSS", "unit": "mg/L", "min": 0, "max": 30, "rule": "≤ 30 mg/L"},
+            "TDS": {"label": "TDS", "unit": "mg/L", "min": 0, "max": 1000, "rule": "≤ 1,000 mg/L"},
         },
     },
     {
@@ -29,25 +54,22 @@ REUSE_APPLICATIONS = [
         },
     },
     {
-        "key": "industrial_cooling",
-        "name": "Industrial Cooling Water",
-        "description": "Makeup water for cooling towers and selected non-potable industrial processes.",
+        "key": "landscaping",
+        "name": "Landscaping",
+        "description": "Parks, lawns, roadside green belts, and large outdoor grounds (non-potable).",
         "limits": {
             "pH": {"label": "pH", "unit": "pH", "min": 6.5, "max": 8.5, "rule": "6.5 – 8.5"},
-            "BOD": {"label": "BOD", "unit": "mg/L", "min": 0, "max": 30, "rule": "≤ 30 mg/L"},
+            "BOD": {"label": "BOD", "unit": "mg/L", "min": 0, "max": 20, "rule": "≤ 20 mg/L"},
             "COD": {"label": "COD", "unit": "mg/L", "min": 0, "max": 100, "rule": "≤ 100 mg/L"},
             "TSS": {"label": "TSS", "unit": "mg/L", "min": 0, "max": 30, "rule": "≤ 30 mg/L"},
-            "TDS": {"label": "TDS", "unit": "mg/L", "min": 0, "max": 1000, "rule": "≤ 1,000 mg/L"},
+            "TDS": {"label": "TDS", "unit": "mg/L", "min": 0, "max": 2100, "rule": "≤ 2,100 mg/L"},
         },
     },
 ]
 
 
 def evaluate_reuse(measured_values):
-    """Check actual post-treatment lab measurements against each non-potable reuse category.
-
-    Returns a list of application assessment dictionaries.
-    """
+    """Check actual post-treatment lab measurements against all 5 non-potable reuse purposes."""
     assessments = []
 
     for app_spec in REUSE_APPLICATIONS:
@@ -82,13 +104,13 @@ def evaluate_reuse(measured_values):
 
         if has_fail:
             overall = "fails_criteria"
-            overall_label = "Fails Criteria"
+            overall_label = "Fail"
         elif has_missing:
             overall = "incomplete"
-            overall_label = "Incomplete (Missing Data)"
+            overall_label = "Missing / Incomplete"
         else:
             overall = "meets_configured_criteria"
-            overall_label = "Meets Configured Criteria"
+            overall_label = "Pass (Configured Criteria)"
 
         assessments.append({
             "key": app_spec["key"],

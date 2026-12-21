@@ -23,7 +23,7 @@
           <span>AquaTwin</span>
         </a>
 
-        <div class="sidebar-label">Phase 1–2 Active</div>
+        <div class="sidebar-label">Core Workspace</div>
         <nav class="nav flex-column">
           <a
             class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}"
@@ -63,26 +63,37 @@
           </a>
         </nav>
 
-        <div class="sidebar-label">Upcoming Modules</div>
+        <div class="sidebar-label">Analysis &amp; Reports</div>
         <nav class="nav flex-column">
           <a
-            class="nav-link {% if request.endpoint == 'roadmap' %}active{% endif %}"
-            href="{{ url_for('roadmap') }}"
+            class="nav-link {% if request.endpoint == 'sample_results' %}active{% endif %}"
+            href="{{ url_for('samples_list') }}"
           >
             <i class="bi bi-cpu"></i> ML &amp; Anomalies
-            <span class="badge-phase">P3</span>
           </a>
-          <a class="nav-link" href="{{ url_for('roadmap') }}">
+          <a
+            class="nav-link {% if request.endpoint == 'treatment_planner' %}active{% endif %}"
+            href="{{ url_for('samples_list') }}"
+          >
             <i class="bi bi-diagram-3"></i> Treatment Planner
-            <span class="badge-phase">P4</span>
           </a>
-          <a class="nav-link" href="{{ url_for('roadmap') }}">
+          <a
+            class="nav-link {% if request.endpoint == 'reuse_assessment_view' %}active{% endif %}"
+            href="{{ url_for('samples_list') }}"
+          >
             <i class="bi bi-shield-check"></i> Reuse Assessment
-            <span class="badge-phase">P5</span>
           </a>
-          <a class="nav-link" href="{{ url_for('roadmap') }}">
+          <a
+            class="nav-link {% if request.endpoint in ('reports_list', 'sustainability_report') %}active{% endif %}"
+            href="{{ url_for('reports_list') }}"
+          >
             <i class="bi bi-file-earmark-pdf"></i> Reports
-            <span class="badge-phase">P6</span>
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'assistant_page' %}active{% endif %}"
+            href="{{ url_for('assistant_page') }}"
+          >
+            <i class="bi bi-chat-dots"></i> AI Assistant
           </a>
         </nav>
 

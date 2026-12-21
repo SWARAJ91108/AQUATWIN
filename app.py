@@ -24,6 +24,7 @@ from sqlalchemy.orm import joinedload
 from config import Config
 from models import Facility, Report, ReuseAssessment, Sample, SampleMeasurement, ScenarioResult, TreatmentScenario, User, db
 from services.analytics import build_dashboard_analytics
+from services.chatbot_service import QUESTION_CATALOG, build_rag_ml_response
 from services.ml_service import predict_sample
 from services.reuse_rules import CRITERIA_VERSION, evaluate_reuse
 from services.treatment_planner import compare_scenarios
@@ -964,6 +965,111 @@ def create_app(config_class=Config) -> Flask:
             .all()
         )
         return render_template("reports_list.html", reports=reports)
+
+    # ------------------------------------------------------------------
+    # AquaTwin AI Assistant Chatbot (All 50 Questions)
+    # ------------------------------------------------------------------
+    @app.route("/assistant")
+    @login_required
+    def assistant_page():
+        facility = _ensure_default_facility()
+        samples = (
+            Sample.query.filter_by(facility_id=facility.facility_id)
+            .order_by(Sample.sample_date.desc(), Sample.sample_id.desc())
+            .all()
+        )
+        return render_template(
+            "assistant.html",
+            samples=samples,
+            catalog=QUESTION_CATALOG,
+        )
+
+    @app.route("/api/chat", methods=["POST"])
+    @login_required
+    def api_chat():
+        facility = _ensure_default_facility()
+        payload = request.get_json(silent=True) or {}
+        question = str(payload.get("question", "")).strip()
+        raw_sample_id = payload.get("sample_id")
+
+        if not question:
+            return {"category": "AquaTwin Assistant", "answer": "Please enter a question."}, 400
+
+        samples = (
+            Sample.query.options(joinedload(Sample.measurements))
+            .filter_by(facility_id=facility.facility_id)
+            .order_by(Sample.sample_date.desc(), Sample.sample_id.desc())
+            .all()
+        )
+
+        selected_sample = None
+        prev_sample = None
+
+        if raw_sample_id:
+            try:
+                sid = int(raw_sample_id)
+                for idx, s in enumerate(samples):
+                    if s.sample_id == sid:
+                        selected_sample = s
+                        if idx + 1 < len(samples):
+                            prev_sample = samples[idx + 1]
+                        break
+            except (TypeError, ValueError):
+                pass
+
+        if selected_sample is None and samples:
+            selected_sample = samples[0]
+            if len(samples) > 1:
+                prev_sample = samples[1]
+
+        sample_ctx = None
+        prev_ctx = None
+
+        if selected_sample:
+            raw_map = {k: float(v.value) for k, v in selected_sample.measurement_map.items()}
+            post_row = (
+                ReuseAssessment.query.filter_by(sample_id=selected_sample.sample_id)
+                .order_by(ReuseAssessment.assessed_at.desc())
+                .first()
+            )
+            post_map = post_row.details.get("measured", {}) if (post_row and post_row.details) else {}
+
+            scen = (
+                TreatmentScenario.query.filter_by(facility_id=facility.facility_id)
+                .order_by(TreatmentScenario.created_at.desc())
+                .first()
+            )
+            scen_info = None
+            if scen:
+                s_res = (
+                    ScenarioResult.query.filter_by(scenario_id=scen.scenario_id)
+                    .order_by(ScenarioResult.created_at.desc())
+                    .first()
+                )
+                scen_info = {
+                    "name": scen.scenario_name,
+                    "cost_per_m3": s_res.estimated_cost_per_m3 if s_res else None,
+                    "energy_kwh_per_m3": s_res.estimated_energy_kwh_per_m3 if s_res else None,
+                    "recovery_pct": s_res.estimated_recovery_pct if s_res else None,
+                    "predicted_values": s_res.predicted_values if s_res else {},
+                }
+
+            sample_ctx = {
+                "sample_code": selected_sample.sample_code,
+                "raw_map": raw_map,
+                "post_map": post_map,
+                "flow_volume_m3": selected_sample.flow_volume_m3,
+                "selected_scenario": scen_info,
+            }
+
+        if prev_sample:
+            prev_ctx = {
+                "sample_code": prev_sample.sample_code,
+                "raw_map": {k: float(v.value) for k, v in prev_sample.measurement_map.items()},
+            }
+
+        result = build_rag_ml_response(question, sample_ctx=sample_ctx, prev_sample_ctx=prev_ctx)
+        return result
 
     @app.route("/samples/<int:sample_id>/delete", methods=["POST"])
     @login_required

@@ -7,81 +7,89 @@
   </div>
 {% endblock %}
 {% block page_title %}ML Analysis Results{% endblock %}
-{% block page_subtitle %}Predicted treatment outcomes for Sample: {{ sample.sample_code }} ({{ sample.sampling_point }}){% endblock %}
+{% block page_subtitle %}Predicted outcomes, confidence ranges, model evaluation &amp; feature importance for Sample: {{ sample.sample_code }}{% endblock %}
 
 {% block content %}
-<!-- ==================== Status Banner ==================== -->
+<!-- ==================== Anomaly & Data Coverage Banner ==================== -->
 <div class="dash-card mb-3 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
   <div class="d-flex align-items-center gap-3">
     {% if ml_output.is_anomaly %}
       <span
         class="d-inline-flex align-items-center justify-content-center rounded-circle text-white flex-shrink-0"
-        style="width: 36px; height: 36px; background: #d97706;"
+        style="width: 38px; height: 38px; background: #d97706;"
       >
         <i class="bi bi-exclamation-lg"></i>
       </span>
       <div>
-        <div class="fw-bold">Unusual Reading Pattern Detected</div>
-        <div class="small text-muted">Isolation Forest flagged this sample for human / laboratory verification.</div>
+        <div class="fw-bold">Unusual Reading Pattern Detected (Isolation Forest)</div>
+        <div class="small text-muted">
+          Prediction confidence is lowered automatically — please verify laboratory readings.
+          ({{ ml_output.provided_feature_count }}/{{ ml_output.total_numeric_features }} numeric features provided.)
+        </div>
       </div>
     {% else %}
       <span
         class="d-inline-flex align-items-center justify-content-center rounded-circle text-white flex-shrink-0"
-        style="width: 36px; height: 36px; background: #1ea86e;"
+        style="width: 38px; height: 38px; background: #1ea86e;"
       >
         <i class="bi bi-check-lg"></i>
       </span>
       <div>
-        <div class="fw-bold">Reading Pattern Looks Normal</div>
-        <div class="small text-muted">Estimated using Run 2 ML models (Activated Sludge Process baseline).</div>
+        <div class="fw-bold">Reading Pattern Looks Normal (Isolation Forest)</div>
+        <div class="small text-muted">
+          Best trained model per target selected automatically.
+          ({{ ml_output.provided_feature_count }}/{{ ml_output.total_numeric_features }} numeric features provided; missing optional inputs imputed with training medians.)
+        </div>
       </div>
     {% endif %}
   </div>
 
   {% if ml_output.is_anomaly %}
-    <span class="status-pill-warn"><i class="bi bi-exclamation-triangle-fill"></i> Review Recommended</span>
+    <span class="status-pill-warn"><i class="bi bi-exclamation-triangle-fill"></i> Anomaly Flagged</span>
   {% else %}
-    <span class="status-pill-ok"><i class="bi bi-check-circle-fill"></i> Within Normal Pattern</span>
+    <span class="status-pill-ok"><i class="bi bi-check-circle-fill"></i> Normal Pattern</span>
   {% endif %}
 </div>
 
-<!-- ==================== 4 KPI Cards ==================== -->
+<!-- ==================== 4 KPI Cards with Confidence Ranges ==================== -->
 <div class="row g-3 mb-4">
-  <div class="col-6 col-xl-3">
-    <div class="dash-card kpi-mini-card highlight">
-      <div class="kpi-mini-label">Predicted Treated BOD</div>
-      <div class="fw-bold fs-3" style="color: #0b6f70;">
-        {{ ml_output.predictions.Treated_BOD_mg_L }} <span class="fs-6 fw-semibold">mg/L</span>
-      </div>
-      <div class="small text-success fw-semibold">
-        ~{{ ml_output.removal_percentages.BOD_Removal_Pct }}% estimated removal
+  {% for target, short_name, rem_key in [
+    ('Treated_BOD_mg_L', 'Predicted Treated BOD', 'BOD_Removal_Pct'),
+    ('Treated_COD_mg_L', 'Predicted Treated COD', 'COD_Removal_Pct'),
+    ('Treated_TSS_mg_L', 'Predicted Treated TSS', 'TSS_Removal_Pct')
+  ] %}
+    {% set conf = ml_output.confidence.get(target, {}) %}
+    <div class="col-6 col-xl-3">
+      <div class="dash-card kpi-mini-card {% if loop.first %}highlight{% endif %}">
+        <div class="d-flex justify-content-between align-items-start gap-1 mb-1">
+          <div class="kpi-mini-label">{{ short_name }}</div>
+          {% if conf.label == 'High' %}
+            <span class="badge rounded-pill bg-success-subtle text-success" style="font-size: 0.65rem;">{{ conf.label }}</span>
+          {% elif conf.label == 'Moderate' %}
+            <span class="badge rounded-pill bg-primary-subtle text-primary" style="font-size: 0.65rem;">{{ conf.label }}</span>
+          {% else %}
+            <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis" style="font-size: 0.65rem;">{{ conf.label or 'Check' }}</span>
+          {% endif %}
+        </div>
+        <div class="fw-bold fs-3" style="color: #0b6f70;">
+          {{ ml_output.predictions[target] }} <span class="fs-6 fw-semibold">mg/L</span>
+        </div>
+        {% if conf.range_low is not none and conf.range_high is not none %}
+          <div class="text-muted" style="font-size: 0.72rem;">
+            Est. range: <strong>{{ conf.range_low }}–{{ conf.range_high }}</strong> mg/L (&plusmn; RMSE)
+          </div>
+        {% endif %}
+        <div class="small text-success fw-semibold mt-1">
+          ~{{ ml_output.removal_percentages[rem_key] }}% estimated removal
+        </div>
+        {% if conf.near_zero_warning %}
+          <div class="text-warning-emphasis mt-1" style="font-size: 0.7rem;">
+            <i class="bi bi-exclamation-circle"></i> Near-zero estimate — verify with lab test
+          </div>
+        {% endif %}
       </div>
     </div>
-  </div>
-
-  <div class="col-6 col-xl-3">
-    <div class="dash-card kpi-mini-card">
-      <div class="kpi-mini-label">Predicted Treated COD</div>
-      <div class="fw-bold fs-3" style="color: #0e1e38;">
-        {{ ml_output.predictions.Treated_COD_mg_L }} <span class="fs-6 fw-semibold">mg/L</span>
-      </div>
-      <div class="small text-success fw-semibold">
-        ~{{ ml_output.removal_percentages.COD_Removal_Pct }}% estimated removal
-      </div>
-    </div>
-  </div>
-
-  <div class="col-6 col-xl-3">
-    <div class="dash-card kpi-mini-card">
-      <div class="kpi-mini-label">Predicted Treated TSS</div>
-      <div class="fw-bold fs-3" style="color: #0e1e38;">
-        {{ ml_output.predictions.Treated_TSS_mg_L }} <span class="fs-6 fw-semibold">mg/L</span>
-      </div>
-      <div class="small text-success fw-semibold">
-        ~{{ ml_output.removal_percentages.TSS_Removal_Pct }}% estimated removal
-      </div>
-    </div>
-  </div>
+  {% endfor %}
 
   <div class="col-6 col-xl-3">
     <div class="dash-card kpi-mini-card">
@@ -90,11 +98,17 @@
         Group {{ ml_output.cluster_group }}
       </div>
       <div class="small text-muted">K-Means (4 clusters)</div>
+      {% set km = ml_output.metrics.get('other_results', {}).get('clustering', {}) %}
+      {% if km.get('silhouette_score') %}
+        <div class="text-muted mt-1" style="font-size: 0.72rem;">
+          Silhouette: <strong>{{ km.silhouette_score }}</strong>
+        </div>
+      {% endif %}
     </div>
   </div>
 </div>
 
-<!-- ==================== Comparison Table + Chart ==================== -->
+<!-- ==================== Comparison Table + Bar Chart ==================== -->
 <div class="row g-4 mb-4">
   <div class="col-lg-6">
     <div class="dash-card h-100">
@@ -105,36 +119,35 @@
             <tr>
               <th>Parameter</th>
               <th>Raw Input</th>
-              <th>Predicted Treated</th>
+              <th>Predicted (Range)</th>
               <th>Est. Removal</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td class="fw-semibold">BOD (mg/L)</td>
-              <td>{{ input_data.BOD_mg_L if input_data.BOD_mg_L is not none else '—' }}</td>
-              <td class="fw-bold" style="color: #0b6f70;">{{ ml_output.predictions.Treated_BOD_mg_L }}</td>
-              <td><span class="range-badge-ok">{{ ml_output.removal_percentages.BOD_Removal_Pct }}%</span></td>
-            </tr>
-            <tr>
-              <td class="fw-semibold">COD (mg/L)</td>
-              <td>{{ input_data.COD_mg_L if input_data.COD_mg_L is not none else '—' }}</td>
-              <td class="fw-bold" style="color: #0b6f70;">{{ ml_output.predictions.Treated_COD_mg_L }}</td>
-              <td><span class="range-badge-ok">{{ ml_output.removal_percentages.COD_Removal_Pct }}%</span></td>
-            </tr>
-            <tr>
-              <td class="fw-semibold">TSS (mg/L)</td>
-              <td>{{ input_data.TSS_mg_L if input_data.TSS_mg_L is not none else '—' }}</td>
-              <td class="fw-bold" style="color: #0b6f70;">{{ ml_output.predictions.Treated_TSS_mg_L }}</td>
-              <td><span class="range-badge-ok">{{ ml_output.removal_percentages.TSS_Removal_Pct }}%</span></td>
-            </tr>
+            {% for target, raw_key, label, rem_key in [
+              ('Treated_BOD_mg_L', 'BOD_mg_L', 'BOD (mg/L)', 'BOD_Removal_Pct'),
+              ('Treated_COD_mg_L', 'COD_mg_L', 'COD (mg/L)', 'COD_Removal_Pct'),
+              ('Treated_TSS_mg_L', 'TSS_mg_L', 'TSS (mg/L)', 'TSS_Removal_Pct')
+            ] %}
+              {% set conf = ml_output.confidence.get(target, {}) %}
+              <tr>
+                <td class="fw-semibold">{{ label }}</td>
+                <td>{{ input_data[raw_key] if input_data[raw_key] is not none else '—' }}</td>
+                <td>
+                  <strong style="color: #0b6f70;">{{ ml_output.predictions[target] }}</strong>
+                  {% if conf.range_low is not none %}
+                    <div class="text-muted" style="font-size: 0.72rem;">({{ conf.range_low }}–{{ conf.range_high }})</div>
+                  {% endif %}
+                </td>
+                <td><span class="range-badge-ok">{{ ml_output.removal_percentages[rem_key] }}%</span></td>
+              </tr>
+            {% endfor %}
           </tbody>
         </table>
       </div>
-
       <div class="dash-disclaimer mt-3">
-        <strong>Decision-support estimate only:</strong> Predictions are ML estimates from the selected
-        treatment context — always verify actual post-treatment laboratory measurements before any reuse.
+        <strong>Confidence note:</strong> Ranges represent <code>prediction ± test RMSE</code>.
+        Always confirm actual post-treatment quality with laboratory testing before reuse.
       </div>
     </div>
   </div>
@@ -142,12 +155,87 @@
   <div class="col-lg-6">
     <div class="dash-card h-100">
       <h2 class="dash-card-title mb-3">Before vs. After Comparison</h2>
-      <div style="position: relative; height: 240px;">
+      <div style="position: relative; height: 245px;">
         <canvas id="mlCompareChart"></canvas>
       </div>
     </div>
   </div>
 </div>
+
+<!-- ==================== Model Evaluation + Feature Importance ==================== -->
+{% set reg = ml_output.metrics.get('regression', {}) %}
+{% if reg %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="dash-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h2 class="dash-card-title">Model Evaluation &amp; Comparison</h2>
+        <span class="badge rounded-pill bg-light text-dark border small">Held-out 20% Test Split</span>
+      </div>
+
+      {% for target, info in reg.items() %}
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="small fw-bold">{{ target }}</span>
+            <span class="badge rounded-pill" style="background: #dff4f2; color: #085657;">
+              Best: {{ info.get('best_model', '—') }}
+            </span>
+          </div>
+          {% if info.get('comparison') %}
+            <div class="table-responsive">
+              <table class="table table-sm small mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Algorithm</th>
+                    <th>MAE</th>
+                    <th>RMSE</th>
+                    <th>R²</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for algo, scores in info.comparison.items() %}
+                    <tr class="{% if algo == info.best_model %}table-success fw-semibold{% endif %}">
+                      <td>
+                        {{ algo }}
+                        {% if algo == info.best_model %}<i class="bi bi-trophy-fill text-success ms-1"></i>{% endif %}
+                      </td>
+                      <td>{{ scores.MAE }}</td>
+                      <td>{{ scores.RMSE }}</td>
+                      <td>{{ scores.R2 }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="small text-muted">
+              MAE: {{ info.get('MAE', '—') }} &middot; RMSE: {{ info.get('RMSE', '—') }} &middot; R²: {{ info.get('R2', '—') }}
+              <div class="text-warning-emphasis">Re-run <code>python ml/train_models.py</code> to populate full algorithm comparison.</div>
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="dash-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="dash-card-title">Top Influencing Features</h2>
+        <select id="fiTargetSelect" class="form-select form-select-sm" style="width: auto;">
+          {% for target in reg.keys() %}
+            <option value="{{ target }}">{{ target.replace('Treated_', '').replace('_mg_L', '') }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div id="fiBarsContainer" class="d-flex flex-column gap-2"></div>
+      <div class="dash-disclaimer mt-3">
+        Shows which input parameters most strongly influence each model's predictions.
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
 
 <!-- ==================== Actions ==================== -->
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -168,6 +256,7 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>
+  // Before vs After Bar Chart
   const ctx = document.getElementById("mlCompareChart");
   new Chart(ctx, {
     type: "bar",
@@ -205,5 +294,36 @@
       }
     }
   });
+
+  // Feature Importance Bars
+  const regData = {{ reg | tojson if reg else '{}' }};
+  const fiSelect = document.getElementById("fiTargetSelect");
+  const fiBox = document.getElementById("fiBarsContainer");
+
+  function renderFeatureImportance(target) {
+    if (!fiBox) return;
+    const list = (regData[target] && regData[target].feature_importance) || [];
+    if (!list.length) {
+      fiBox.innerHTML = `<div class="small text-muted py-3">Re-run <code>python ml/train_models.py</code> to generate feature importance scores.</div>`;
+      return;
+    }
+    const maxPct = Math.max(...list.map(x => x.importance_pct), 1);
+    fiBox.innerHTML = list.map(item => `
+      <div>
+        <div class="d-flex justify-content-between small mb-1">
+          <span class="fw-semibold">${item.feature.replaceAll("_", " ")}</span>
+          <span class="text-muted">${item.importance_pct}%</span>
+        </div>
+        <div class="progress" style="height: 8px; border-radius: 999px; background: #eaf3f6;">
+          <div class="progress-bar" style="width: ${(item.importance_pct / maxPct) * 100}%; background: #0b6f70; border-radius: 999px;"></div>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  if (fiSelect) {
+    renderFeatureImportance(fiSelect.value);
+    fiSelect.addEventListener("change", () => renderFeatureImportance(fiSelect.value));
+  }
 </script>
 {% endblock %}
