@@ -1,0 +1,209 @@
+{% extends "app_shell.html" %}
+{% set active_nav = 'new_sample' %}
+{% block title %}ML Analysis Results — AquaTwin{% endblock %}
+{% block header_icon %}
+  <div class="topbar-icon-badge" style="background: #e6f6fc; color: #0284c7;">
+    <i class="bi bi-cpu"></i>
+  </div>
+{% endblock %}
+{% block page_title %}ML Analysis Results{% endblock %}
+{% block page_subtitle %}Predicted treatment outcomes for Sample: {{ sample.sample_code }} ({{ sample.sampling_point }}){% endblock %}
+
+{% block content %}
+<!-- ==================== Status Banner ==================== -->
+<div class="dash-card mb-3 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div class="d-flex align-items-center gap-3">
+    {% if ml_output.is_anomaly %}
+      <span
+        class="d-inline-flex align-items-center justify-content-center rounded-circle text-white flex-shrink-0"
+        style="width: 36px; height: 36px; background: #d97706;"
+      >
+        <i class="bi bi-exclamation-lg"></i>
+      </span>
+      <div>
+        <div class="fw-bold">Unusual Reading Pattern Detected</div>
+        <div class="small text-muted">Isolation Forest flagged this sample for human / laboratory verification.</div>
+      </div>
+    {% else %}
+      <span
+        class="d-inline-flex align-items-center justify-content-center rounded-circle text-white flex-shrink-0"
+        style="width: 36px; height: 36px; background: #1ea86e;"
+      >
+        <i class="bi bi-check-lg"></i>
+      </span>
+      <div>
+        <div class="fw-bold">Reading Pattern Looks Normal</div>
+        <div class="small text-muted">Estimated using Run 2 ML models (Activated Sludge Process baseline).</div>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if ml_output.is_anomaly %}
+    <span class="status-pill-warn"><i class="bi bi-exclamation-triangle-fill"></i> Review Recommended</span>
+  {% else %}
+    <span class="status-pill-ok"><i class="bi bi-check-circle-fill"></i> Within Normal Pattern</span>
+  {% endif %}
+</div>
+
+<!-- ==================== 4 KPI Cards ==================== -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="dash-card kpi-mini-card highlight">
+      <div class="kpi-mini-label">Predicted Treated BOD</div>
+      <div class="fw-bold fs-3" style="color: #0b6f70;">
+        {{ ml_output.predictions.Treated_BOD_mg_L }} <span class="fs-6 fw-semibold">mg/L</span>
+      </div>
+      <div class="small text-success fw-semibold">
+        ~{{ ml_output.removal_percentages.BOD_Removal_Pct }}% estimated removal
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-xl-3">
+    <div class="dash-card kpi-mini-card">
+      <div class="kpi-mini-label">Predicted Treated COD</div>
+      <div class="fw-bold fs-3" style="color: #0e1e38;">
+        {{ ml_output.predictions.Treated_COD_mg_L }} <span class="fs-6 fw-semibold">mg/L</span>
+      </div>
+      <div class="small text-success fw-semibold">
+        ~{{ ml_output.removal_percentages.COD_Removal_Pct }}% estimated removal
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-xl-3">
+    <div class="dash-card kpi-mini-card">
+      <div class="kpi-mini-label">Predicted Treated TSS</div>
+      <div class="fw-bold fs-3" style="color: #0e1e38;">
+        {{ ml_output.predictions.Treated_TSS_mg_L }} <span class="fs-6 fw-semibold">mg/L</span>
+      </div>
+      <div class="small text-success fw-semibold">
+        ~{{ ml_output.removal_percentages.TSS_Removal_Pct }}% estimated removal
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-xl-3">
+    <div class="dash-card kpi-mini-card">
+      <div class="kpi-mini-label">Water Profile Group</div>
+      <div class="fw-bold fs-3" style="color: #0284c7;">
+        Group {{ ml_output.cluster_group }}
+      </div>
+      <div class="small text-muted">K-Means (4 clusters)</div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Comparison Table + Chart ==================== -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="dash-card h-100">
+      <h2 class="dash-card-title mb-3">Raw vs. Predicted Treated Output</h2>
+      <div class="table-responsive">
+        <table class="table param-table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Parameter</th>
+              <th>Raw Input</th>
+              <th>Predicted Treated</th>
+              <th>Est. Removal</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="fw-semibold">BOD (mg/L)</td>
+              <td>{{ input_data.BOD_mg_L if input_data.BOD_mg_L is not none else '—' }}</td>
+              <td class="fw-bold" style="color: #0b6f70;">{{ ml_output.predictions.Treated_BOD_mg_L }}</td>
+              <td><span class="range-badge-ok">{{ ml_output.removal_percentages.BOD_Removal_Pct }}%</span></td>
+            </tr>
+            <tr>
+              <td class="fw-semibold">COD (mg/L)</td>
+              <td>{{ input_data.COD_mg_L if input_data.COD_mg_L is not none else '—' }}</td>
+              <td class="fw-bold" style="color: #0b6f70;">{{ ml_output.predictions.Treated_COD_mg_L }}</td>
+              <td><span class="range-badge-ok">{{ ml_output.removal_percentages.COD_Removal_Pct }}%</span></td>
+            </tr>
+            <tr>
+              <td class="fw-semibold">TSS (mg/L)</td>
+              <td>{{ input_data.TSS_mg_L if input_data.TSS_mg_L is not none else '—' }}</td>
+              <td class="fw-bold" style="color: #0b6f70;">{{ ml_output.predictions.Treated_TSS_mg_L }}</td>
+              <td><span class="range-badge-ok">{{ ml_output.removal_percentages.TSS_Removal_Pct }}%</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="dash-disclaimer mt-3">
+        <strong>Decision-support estimate only:</strong> Predictions are ML estimates from the selected
+        treatment context — always verify actual post-treatment laboratory measurements before any reuse.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="dash-card h-100">
+      <h2 class="dash-card-title mb-3">Before vs. After Comparison</h2>
+      <div style="position: relative; height: 240px;">
+        <canvas id="mlCompareChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Actions ==================== -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('sample_detail', sample_id=sample.sample_id) }}" class="btn btn-light border rounded-3 px-4">
+      <i class="bi bi-arrow-left"></i> Sample Details
+    </a>
+    <a href="{{ url_for('sample_water_quality', sample_id=sample.sample_id) }}" class="btn btn-light border rounded-3 px-4">
+      <i class="bi bi-pencil"></i> Edit Readings
+    </a>
+  </div>
+  <a href="{{ url_for('treatment_planner', sample_id=sample.sample_id) }}" class="btn-analyze" style="width: auto; padding: 0.68rem 1.8rem;">
+    Next: Treatment Planner <i class="bi bi-arrow-right"></i>
+  </a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  const ctx = document.getElementById("mlCompareChart");
+  new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: ["BOD (mg/L)", "COD (mg/L)", "TSS (mg/L)"],
+      datasets: [
+        {
+          label: "Raw Input",
+          data: [
+            {{ input_data.BOD_mg_L or 0 }},
+            {{ input_data.COD_mg_L or 0 }},
+            {{ input_data.TSS_mg_L or 0 }}
+          ],
+          backgroundColor: "#64748b",
+          borderRadius: 6
+        },
+        {
+          label: "Predicted Treated",
+          data: [
+            {{ ml_output.predictions.Treated_BOD_mg_L }},
+            {{ ml_output.predictions.Treated_COD_mg_L }},
+            {{ ml_output.predictions.Treated_TSS_mg_L }}
+          ],
+          backgroundColor: "#0b6f70",
+          borderRadius: 6
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: { beginAtZero: true, grid: { color: "#eef2f5" } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+</script>
+{% endblock %}

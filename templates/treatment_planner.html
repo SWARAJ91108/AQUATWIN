@@ -1,0 +1,139 @@
+{% extends "app_shell.html" %}
+{% set active_nav = 'new_sample' %}
+{% block title %}Treatment Planner — AquaTwin{% endblock %}
+{% block header_icon %}
+  <div class="topbar-icon-badge" style="background: #e8f8f5; color: #0b6f70;">
+    <i class="bi bi-layers"></i>
+  </div>
+{% endblock %}
+{% block page_title %}Treatment Planner{% endblock %}
+{% block page_subtitle %}Compare estimated treatment scenarios for Sample: {{ sample.sample_code }} ({{ sample.sampling_point }}){% endblock %}
+
+{% block content %}
+<!-- ==================== Horizontal Scenario Rows ==================== -->
+<div class="d-flex flex-column gap-3 mb-4">
+  {% for sc in scenarios %}
+    <div class="dash-card">
+      <div class="row g-3 align-items-center">
+        <!-- Left: Plain-English Description -->
+        <div class="col-lg-5">
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge rounded-pill" style="background: #dff4f2; color: #085657;">
+              {{ sc.category }}
+            </span>
+            <span class="small text-muted">n={{ sc.sample_count }} samples</span>
+          </div>
+          <h2 class="h5 fw-bold mb-0">{{ sc.name }}</h2>
+          <div class="small fw-semibold mb-2" style="color: #0b6f70;">{{ sc.type }}</div>
+          <p class="small text-muted mb-2">{{ sc.description }}</p>
+          <div class="small px-2 py-1 rounded-2 d-inline-block" style="background: #f4f9fb; color: #0e1e38;">
+            <strong>Best for:</strong> {{ sc.best_for }}
+          </div>
+        </div>
+
+        <!-- Middle: Metrics Strip -->
+        <div class="col-lg-5">
+          <div class="row g-2 text-center">
+            <div class="col-4">
+              <div class="rounded-3 p-2 border h-100" style="background: #f8fcff;">
+                <div class="text-muted" style="font-size: 0.7rem;">Pred. BOD</div>
+                <div class="fw-bold small">{{ sc.predictions.Treated_BOD_mg_L }} mg/L</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="rounded-3 p-2 border h-100" style="background: #f8fcff;">
+                <div class="text-muted" style="font-size: 0.7rem;">Pred. COD</div>
+                <div class="fw-bold small">{{ sc.predictions.Treated_COD_mg_L }} mg/L</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="rounded-3 p-2 border h-100" style="background: #f8fcff;">
+                <div class="text-muted" style="font-size: 0.7rem;">Pred. TSS</div>
+                <div class="fw-bold small">{{ sc.predictions.Treated_TSS_mg_L }} mg/L</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="rounded-3 p-2 border h-100" style="background: #f6fbfe;">
+                <div class="text-muted" style="font-size: 0.7rem;">Est. Cost</div>
+                <div class="fw-bold small">&#8377; {{ sc.cost_per_m3 if sc.cost_per_m3 is not none else '—' }} / m³</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="rounded-3 p-2 border h-100" style="background: #f6fbfe;">
+                <div class="text-muted" style="font-size: 0.7rem;">Est. Energy</div>
+                <div class="fw-bold small">{{ sc.energy_kwh_per_m3 if sc.energy_kwh_per_m3 is not none else '—' }} kWh/m³</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="rounded-3 p-2 border h-100" style="background: #effbf5; border-color: #d2f0e0 !important;">
+                <div class="text-muted" style="font-size: 0.7rem;">Est. Recovery</div>
+                <div class="fw-bold small text-success">{{ sc.recovery_pct if sc.recovery_pct is not none else '—' }}%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Action Button -->
+        <div class="col-lg-2 text-lg-end">
+          <form
+            method="post"
+            action="{{ url_for('select_treatment_scenario', sample_id=sample.sample_id) }}"
+          >
+            <input type="hidden" name="scenario_key" value="{{ sc.key }}" />
+            <button type="submit" class="btn-analyze py-2 px-3" style="font-size: 0.86rem;">
+              Select Scenario <i class="bi bi-arrow-right"></i>
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- ==================== Side-by-Side Table ==================== -->
+<div class="dash-card mb-3">
+  <h2 class="dash-card-title mb-3">Quick Comparison Table</h2>
+  <div class="table-responsive">
+    <table class="table param-table align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Scenario</th>
+          <th>Process</th>
+          <th>Pred. BOD (mg/L)</th>
+          <th>Pred. COD (mg/L)</th>
+          <th>Pred. TSS (mg/L)</th>
+          <th>Est. Cost (₹/m³)</th>
+          <th>Est. Energy (kWh/m³)</th>
+          <th>Est. Recovery (%)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sc in scenarios %}
+          <tr>
+            <td class="fw-semibold">{{ sc.name }}</td>
+            <td class="small text-muted">{{ sc.type }}</td>
+            <td>{{ sc.predictions.Treated_BOD_mg_L }}</td>
+            <td>{{ sc.predictions.Treated_COD_mg_L }}</td>
+            <td>{{ sc.predictions.Treated_TSS_mg_L }}</td>
+            <td>&#8377; {{ sc.cost_per_m3 if sc.cost_per_m3 is not none else '—' }}</td>
+            <td>{{ sc.energy_kwh_per_m3 if sc.energy_kwh_per_m3 is not none else '—' }}</td>
+            <td class="fw-semibold text-success">{{ sc.recovery_pct if sc.recovery_pct is not none else '—' }}%</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="dash-disclaimer">
+    <strong>Source &amp; disclaimer:</strong> Cost, energy, and recovery averages are computed directly from
+    <code>data/aquatwin_wastewater_dataset.csv</code> (group mean per treatment type), and predicted outputs
+    come from your Run 2 ML models. These are scenario estimates — not engineering design instructions.
+  </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center">
+  <a href="{{ url_for('sample_results', sample_id=sample.sample_id) }}" class="btn btn-light border rounded-3 px-4">
+    <i class="bi bi-arrow-left"></i> Back to ML Results
+  </a>
+</div>
+{% endblock %}

@@ -1,0 +1,26 @@
+{
+  "regression": {
+    "Treated_BOD_mg_L": {
+      "best_model": "Gradient Boosting",
+      "best_RMSE": 43.25
+    },
+    "Treated_COD_mg_L": {
+      "best_model": "Gradient Boosting",
+      "best_RMSE": 133.71
+    },
+    "Treated_TSS_mg_L": {
+      "best_model": "Random Forest",
+      "best_RMSE": 29.79
+    }
+  },
+  "other_results": {
+    "clustering": {
+      "n_clusters": 4,
+      "silhouette_score": 0.3455
+    },
+    "anomaly_detection": {
+      "total_checked": 4000,
+      "flagged_for_review": 200
+    }
+  }
+}

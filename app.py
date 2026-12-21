@@ -22,8 +22,11 @@ from flask_login import (
 from sqlalchemy.orm import joinedload
 
 from config import Config
-from models import Facility, Sample, SampleMeasurement, User, db
+from models import Facility, Report, ReuseAssessment, Sample, SampleMeasurement, ScenarioResult, TreatmentScenario, User, db
 from services.analytics import build_dashboard_analytics
+from services.ml_service import predict_sample
+from services.reuse_rules import CRITERIA_VERSION, evaluate_reuse
+from services.treatment_planner import compare_scenarios
 from services.validation import (
     PARAMETERS,
     SUPPORTED_PARAMETERS,
@@ -117,7 +120,7 @@ def create_app(config_class=Config) -> Flask:
             confirm = request.form.get("confirm_password", "")
             role = request.form.get("role", "").strip()
 
-            allowed_roles = {"operator", "manager", "sustainability", "researcher"}
+            allowed_roles = {"operator", "manager", "sustainability", "student", "researcher"}
 
             if not name or not email or not phone or not role or not password or not confirm:
                 flash("Please fill in all required fields.", "danger")
@@ -660,13 +663,307 @@ def create_app(config_class=Config) -> Flask:
             for w in sample_warnings:
                 flash(w, "warning")
             flash(f"Water quality parameters validated & saved for '{sample.sample_code}'.", "success")
-            return redirect(url_for("sample_detail", sample_id=sample.sample_id))
+            return redirect(url_for("sample_results", sample_id=sample.sample_id))
 
         return render_template(
             "enter_water_quality.html",
             sample=sample,
             existing=sample.measurement_map,
         )
+
+    @app.route("/samples/<int:sample_id>/results")
+    @login_required
+    def sample_results(sample_id):
+        facility = _ensure_default_facility()
+
+        sample = Sample.query.options(
+            joinedload(Sample.measurements)
+        ).filter_by(
+            sample_id=sample_id,
+            facility_id=facility.facility_id
+        ).first_or_404()
+
+        # Get saved measurements
+        measurements = sample.measurement_map
+
+        def get_value(key):
+            return float(measurements[key].value) if key in measurements else None
+
+        # Prepare data for ML prediction
+        input_data = {
+            "pH": get_value("pH"),
+            "COD_mg_L": get_value("COD"),
+            "BOD_mg_L": get_value("BOD"),
+            "TSS_mg_L": get_value("TSS"),
+            "TDS_mg_L": get_value("TDS"),
+            "Ammonia_Nitrogen_mg_L": get_value("NH3N"),
+            "Turbidity_NTU": get_value("Turbidity"),
+            "Dissolved_Oxygen_mg_L": get_value("DO"),
+            "Temperature_C": get_value("Temperature"),
+            "Electrical_Conductivity_uS_cm": get_value("EC"),
+            "Wastewater_Source": "Municipal",
+            "Industry_Category": "Sewage Network",
+            "Treatment_Category": "Secondary",
+            "Treatment_Type": "Activated Sludge Process"
+        }
+
+        # Get ML predictions
+        ml_output = predict_sample(input_data)
+
+        return render_template(
+            "results_dashboard.html",
+            sample=sample,
+            input_data=input_data,
+            ml_output=ml_output
+        )
+
+    def _build_sample_ml_input(sample):
+        measurements = sample.measurement_map
+
+        def get_value(key):
+            return float(measurements[key].value) if key in measurements else None
+
+        return {
+            "pH": get_value("pH"),
+            "COD_mg_L": get_value("COD"),
+            "BOD_mg_L": get_value("BOD"),
+            "TSS_mg_L": get_value("TSS"),
+            "TDS_mg_L": get_value("TDS"),
+            "Ammonia_Nitrogen_mg_L": get_value("NH3N"),
+            "Turbidity_NTU": get_value("Turbidity"),
+            "Dissolved_Oxygen_mg_L": get_value("DO"),
+            "Temperature_C": get_value("Temperature"),
+            "Electrical_Conductivity_uS_cm": get_value("EC"),
+            "Wastewater_Source": "Municipal",
+            "Industry_Category": "Sewage Network",
+            "Treatment_Category": "Secondary",
+            "Treatment_Type": "Activated Sludge Process",
+        }
+
+    @app.route("/samples/<int:sample_id>/treatment-planner")
+    @login_required
+    def treatment_planner(sample_id):
+        facility = _ensure_default_facility()
+        sample = Sample.query.options(joinedload(Sample.measurements)).filter_by(
+            sample_id=sample_id, facility_id=facility.facility_id
+        ).first_or_404()
+
+        base_input = _build_sample_ml_input(sample)
+        scenarios = compare_scenarios(base_input)
+
+        return render_template(
+            "treatment_planner.html",
+            sample=sample,
+            scenarios=scenarios,
+        )
+
+    @app.route("/samples/<int:sample_id>/treatment-planner/select", methods=["POST"])
+    @login_required
+    def select_treatment_scenario(sample_id):
+        facility = _ensure_default_facility()
+        sample = Sample.query.options(joinedload(Sample.measurements)).filter_by(
+            sample_id=sample_id, facility_id=facility.facility_id
+        ).first_or_404()
+
+        scenario_key = request.form.get("scenario_key", "").strip()
+        base_input = _build_sample_ml_input(sample)
+        scenarios = compare_scenarios(base_input)
+        chosen = next((s for s in scenarios if s["key"] == scenario_key), None)
+
+        if not chosen:
+            flash("Invalid treatment scenario selected.", "danger")
+            return redirect(url_for("treatment_planner", sample_id=sample.sample_id))
+
+        scenario_row = TreatmentScenario(
+            facility_id=facility.facility_id,
+            scenario_name=f"{sample.sample_code} — {chosen['name']}",
+            process_stages=[chosen["category"], chosen["type"]],
+            assumptions_version="dataset-mean-v1",
+        )
+        db.session.add(scenario_row)
+        db.session.flush()
+
+        result_row = ScenarioResult(
+            scenario_id=scenario_row.scenario_id,
+            estimated_cost_per_m3=chosen["cost_per_m3"],
+            estimated_energy_kwh_per_m3=chosen["energy_kwh_per_m3"],
+            estimated_recovery_pct=chosen["recovery_pct"],
+            predicted_values=chosen["predictions"],
+        )
+        db.session.add(result_row)
+        db.session.commit()
+
+        flash(
+            f"Saved '{chosen['name']} ({chosen['type']})' to MySQL. Now enter measured post-treatment lab readings.",
+            "success",
+        )
+        return redirect(url_for("post_treatment_entry", sample_id=sample.sample_id))
+
+    @app.route("/samples/<int:sample_id>/post-treatment", methods=["GET", "POST"])
+    @login_required
+    def post_treatment_entry(sample_id):
+        facility = _ensure_default_facility()
+        sample = Sample.query.filter_by(
+            sample_id=sample_id, facility_id=facility.facility_id
+        ).first_or_404()
+
+        post_params = ["pH", "BOD", "COD", "TSS", "TDS", "NH3N"]
+
+        if request.method == "POST":
+            measured = {}
+            for p in post_params:
+                raw_val = request.form.get(f"post_{p}", "").strip()
+                if raw_val == "":
+                    measured[p] = None
+                else:
+                    try:
+                        measured[p] = float(raw_val)
+                    except ValueError:
+                        flash(f"Invalid numeric value for {p}.", "danger")
+                        return render_template("post_treatment.html", sample=sample, existing={})
+
+            assessments = evaluate_reuse(measured)
+
+            # Save latest reuse assessment rows into MySQL
+            ReuseAssessment.query.filter_by(sample_id=sample.sample_id).delete()
+            for item in assessments:
+                db.session.add(
+                    ReuseAssessment(
+                        sample_id=sample.sample_id,
+                        reuse_type=item["name"],
+                        criteria_version=item["criteria_version"],
+                        assessment_status=item["status"],
+                        details={"measured": measured, "checks": item["checks"]},
+                    )
+                )
+            db.session.commit()
+
+            flash("Post-treatment lab readings checked and saved to MySQL.", "success")
+            return redirect(url_for("reuse_assessment_view", sample_id=sample.sample_id))
+
+        # Pre-fill from most recent assessment if present
+        existing = {}
+        latest = (
+            ReuseAssessment.query.filter_by(sample_id=sample.sample_id)
+            .order_by(ReuseAssessment.assessed_at.desc())
+            .first()
+        )
+        if latest and latest.details and "measured" in latest.details:
+            for k, v in latest.details["measured"].items():
+                if v is not None:
+                    existing[k] = v
+
+        return render_template("post_treatment.html", sample=sample, existing=existing)
+
+    @app.route("/samples/<int:sample_id>/reuse-assessment")
+    @login_required
+    def reuse_assessment_view(sample_id):
+        facility = _ensure_default_facility()
+        sample = Sample.query.filter_by(
+            sample_id=sample_id, facility_id=facility.facility_id
+        ).first_or_404()
+
+        rows = (
+            ReuseAssessment.query.filter_by(sample_id=sample.sample_id)
+            .order_by(ReuseAssessment.assessment_id.asc())
+            .all()
+        )
+        if not rows:
+            flash("Enter measured post-treatment lab readings first.", "info")
+            return redirect(url_for("post_treatment_entry", sample_id=sample.sample_id))
+
+        measured = rows[0].details.get("measured", {}) if rows[0].details else {}
+        assessments = evaluate_reuse(measured)
+
+        return render_template(
+            "reuse_assessment.html",
+            sample=sample,
+            assessments=assessments,
+            criteria_version=CRITERIA_VERSION,
+        )
+
+    @app.route("/samples/<int:sample_id>/report")
+    @login_required
+    def sustainability_report(sample_id):
+        facility = _ensure_default_facility()
+        sample = Sample.query.options(joinedload(Sample.measurements)).filter_by(
+            sample_id=sample_id, facility_id=facility.facility_id
+        ).first_or_404()
+
+        base_input = _build_sample_ml_input(sample)
+        ml_output = predict_sample(base_input)
+        raw_map = {k: v.value for k, v in sample.measurement_map.items()}
+
+        scenario = (
+            TreatmentScenario.query.filter_by(facility_id=facility.facility_id)
+            .order_by(TreatmentScenario.created_at.desc())
+            .first()
+        )
+        scenario_result = None
+        if scenario:
+            scenario_result = (
+                ScenarioResult.query.filter_by(scenario_id=scenario.scenario_id)
+                .order_by(ScenarioResult.created_at.desc())
+                .first()
+            )
+
+        freshwater_offset_m3 = None
+        if (
+            sample.flow_volume_m3 is not None
+            and scenario_result
+            and scenario_result.estimated_recovery_pct is not None
+        ):
+            freshwater_offset_m3 = round(
+                float(sample.flow_volume_m3) * (float(scenario_result.estimated_recovery_pct) / 100.0),
+                2,
+            )
+
+        reuse_rows = (
+            ReuseAssessment.query.filter_by(sample_id=sample.sample_id)
+            .order_by(ReuseAssessment.assessment_id.asc())
+            .all()
+        )
+
+        # Record report in MySQL reports table (avoid duplicate spam for same sample)
+        file_ref = url_for("sustainability_report", sample_id=sample.sample_id)
+        report_row = (
+            Report.query.filter_by(facility_id=facility.facility_id, file_reference=file_ref)
+            .order_by(Report.generated_at.desc())
+            .first()
+        )
+        if not report_row:
+            report_row = Report(
+                facility_id=facility.facility_id,
+                report_type=f"Sustainability Summary ({sample.sample_code})",
+                file_reference=file_ref,
+            )
+            db.session.add(report_row)
+            db.session.commit()
+
+        return render_template(
+            "sustainability_report.html",
+            sample=sample,
+            facility=facility,
+            raw_map=raw_map,
+            ml_output=ml_output,
+            scenario=scenario,
+            scenario_result=scenario_result,
+            freshwater_offset_m3=freshwater_offset_m3,
+            reuse_rows=reuse_rows,
+            report_row=report_row,
+            generated_at=datetime.now(),
+        )
+
+    @app.route("/reports")
+    @login_required
+    def reports_list():
+        facility = _ensure_default_facility()
+        reports = (
+            Report.query.filter_by(facility_id=facility.facility_id)
+            .order_by(Report.generated_at.desc())
+            .all()
+        )
+        return render_template("reports_list.html", reports=reports)
 
     @app.route("/samples/<int:sample_id>/delete", methods=["POST"])
     @login_required

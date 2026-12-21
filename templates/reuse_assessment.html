@@ -1,0 +1,88 @@
+{% extends "app_shell.html" %}
+{% set active_nav = 'new_sample' %}
+{% block title %}Reuse Suitability Check — AquaTwin{% endblock %}
+{% block header_icon %}
+  <div class="topbar-icon-badge" style="background: #e6f7ee; color: #1ea86e;">
+    <i class="bi bi-recycle"></i>
+  </div>
+{% endblock %}
+{% block page_title %}Reuse Suitability Assessment{% endblock %}
+{% block page_subtitle %}Measured post-treatment checks for Sample: {{ sample.sample_code }} (non-potable reuse only){% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column gap-3 mb-4">
+  {% for item in assessments %}
+    <div class="dash-card">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-3 mb-3 border-bottom">
+        <div>
+          <h2 class="h5 fw-bold mb-0">{{ item.name }}</h2>
+          <div class="small text-muted">{{ item.description }}</div>
+        </div>
+        {% if item.status == 'meets_configured_criteria' %}
+          <span class="status-pill-ok"><i class="bi bi-check-circle-fill"></i> {{ item.status_label }}</span>
+        {% elif item.status == 'fails_criteria' %}
+          <span class="range-badge-bad" style="font-size: 0.8rem; padding: 0.34rem 0.85rem;">
+            <i class="bi bi-x-circle-fill"></i> {{ item.status_label }}
+          </span>
+        {% else %}
+          <span class="status-pill-warn"><i class="bi bi-exclamation-circle-fill"></i> {{ item.status_label }}</span>
+        {% endif %}
+      </div>
+
+      <div class="table-responsive">
+        <table class="table param-table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Parameter</th>
+              <th>Measured Post-Treatment</th>
+              <th>Configured Limit</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for chk in item.checks %}
+              <tr>
+                <td class="fw-semibold">{{ chk.parameter }}</td>
+                <td>
+                  {% if chk.measured is not none %}
+                    <strong>{{ chk.measured }}</strong> {{ chk.unit }}
+                  {% else %}
+                    <span class="text-muted">Not entered</span>
+                  {% endif %}
+                </td>
+                <td class="text-muted">{{ chk.rule }}</td>
+                <td>
+                  {% if chk.status == 'pass' %}
+                    <span class="range-badge-ok"><i class="bi bi-check-circle-fill"></i> Pass</span>
+                  {% elif chk.status == 'fail' %}
+                    <span class="range-badge-bad"><i class="bi bi-x-circle-fill"></i> Fail</span>
+                  {% else %}
+                    <span class="status-pill-warn" style="font-size: 0.74rem; padding: 0.2rem 0.6rem;">Missing</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="dash-card py-3 mb-4">
+  <div class="dash-disclaimer mt-0">
+    <strong>Important safety notice ({{ criteria_version }}):</strong> AquaTwin checks illustrative non-potable
+    reuse limits only. It does <strong>not</strong> certify water as safe, replace certified laboratory testing
+    (including pathogen/microbiological tests), or override local environmental regulations.
+  </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <a href="{{ url_for('post_treatment_entry', sample_id=sample.sample_id) }}" class="btn btn-light border rounded-3 px-4">
+    <i class="bi bi-arrow-left"></i> Edit Post-Treatment Readings
+  </a>
+  <a href="{{ url_for('sustainability_report', sample_id=sample.sample_id) }}" class="btn-analyze" style="width: auto; padding: 0.68rem 1.8rem;">
+    Next: Sustainability Report <i class="bi bi-arrow-right"></i>
+  </a>
+</div>
+{% endblock %}

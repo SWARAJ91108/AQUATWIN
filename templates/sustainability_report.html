@@ -1,0 +1,242 @@
+{% extends "app_shell.html" %}
+{% set active_nav = 'reports' %}
+{% block title %}Sustainability Report — {{ sample.sample_code }} — AquaTwin{% endblock %}
+{% block head_extra %}
+<style>
+  @media print {
+    .dash-sidebar,
+    .dash-topbar,
+    .dash-wave-wrap,
+    .no-print {
+      display: none !important;
+    }
+    .dash-main {
+      background: #fff !important;
+    }
+    .dash-content {
+      padding: 0 !important;
+    }
+    .dash-card {
+      box-shadow: none !important;
+      border: 1px solid #d5e1e8 !important;
+      break-inside: avoid;
+      margin-bottom: 12px !important;
+    }
+  }
+</style>
+{% endblock %}
+{% block header_icon %}
+  <div class="topbar-icon-badge" style="background: #e6f7ee; color: #0b6f70;">
+    <i class="bi bi-file-earmark-pdf"></i>
+  </div>
+{% endblock %}
+{% block page_title %}Sustainability Report{% endblock %}
+{% block page_subtitle %}Complete decision-support summary for Sample: {{ sample.sample_code }}{% endblock %}
+
+{% block content %}
+<!-- Print / Action Bar -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 no-print">
+  <a href="{{ url_for('reuse_assessment_view', sample_id=sample.sample_id) }}" class="btn btn-light border rounded-3 px-4">
+    <i class="bi bi-arrow-left"></i> Back to Reuse Assessment
+  </a>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('reports_list') }}" class="btn btn-light border rounded-3 px-3">
+      <i class="bi bi-folder2-open"></i> All Reports
+    </a>
+    <button type="button" class="btn-analyze" style="width: auto; padding: 0.65rem 1.6rem;" onclick="window.print()">
+      <i class="bi bi-download"></i> Download / Print PDF
+    </button>
+  </div>
+</div>
+
+<!-- Report Header Card -->
+<div class="dash-card mb-3">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+    <div>
+      <div class="small text-uppercase fw-bold" style="color: #0b6f70;">AquaTwin Report</div>
+      <h2 class="h4 fw-bold mb-1">Water Reuse &amp; Sustainability Summary</h2>
+      <div class="small text-muted">
+        <strong>Sample:</strong> {{ sample.sample_code }} &middot;
+        <strong>Date:</strong> {{ sample.sample_date.strftime('%d %b %Y') }} &middot;
+        <strong>Point:</strong> {{ sample.sampling_point }} &middot;
+        <strong>Facility:</strong> {{ facility.facility_name }}
+      </div>
+    </div>
+    <div class="text-md-end small text-muted">
+      <div><strong>Generated:</strong> {{ generated_at.strftime('%d %b %Y, %H:%M') }}</div>
+      <div><strong>Report ID:</strong> #{{ report_row.report_id }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Sustainability KPIs -->
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3">
+    <div class="dash-card kpi-mini-card highlight">
+      <div class="kpi-mini-label">Est. Water Recovery</div>
+      <div class="fw-bold fs-3 text-success">
+        {{ scenario_result.estimated_recovery_pct if scenario_result and scenario_result.estimated_recovery_pct is not none else '—' }}%
+      </div>
+      <div class="small text-muted">From selected scenario</div>
+    </div>
+  </div>
+
+  <div class="col-6 col-xl-3">
+    <div class="dash-card kpi-mini-card">
+      <div class="kpi-mini-label">Est. Freshwater Offset</div>
+      <div class="fw-bold fs-3" style="color: #0b6f70;">
+        {{ freshwater_offset_m3 if freshwater_offset_m3 is not none else '—' }}
+        {% if freshwater_offset_m3 is not none %}<span class="fs-6">m³</span>{% endif %}
+      </div>
+      <div class="small text-muted">
+        {% if sample.flow_volume_m3 %}Based on {{ sample.flow_volume_m3 }} m³ flow{% else %}Add flow volume for m³{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-xl-3">
+    <div class="dash-card kpi-mini-card">
+      <div class="kpi-mini-label">Est. Treatment Cost</div>
+      <div class="fw-bold fs-3" style="color: #0e1e38;">
+        {% if scenario_result and scenario_result.estimated_cost_per_m3 is not none %}
+          &#8377; {{ scenario_result.estimated_cost_per_m3 }}
+        {% else %}
+          —
+        {% endif %}
+      </div>
+      <div class="small text-muted">per m³ treated</div>
+    </div>
+  </div>
+
+  <div class="col-6 col-xl-3">
+    <div class="dash-card kpi-mini-card">
+      <div class="kpi-mini-label">Est. Energy Intensity</div>
+      <div class="fw-bold fs-3" style="color: #0e1e38;">
+        {{ scenario_result.estimated_energy_kwh_per_m3 if scenario_result and scenario_result.estimated_energy_kwh_per_m3 is not none else '—' }}
+      </div>
+      <div class="small text-muted">kWh per m³ treated</div>
+    </div>
+  </div>
+</div>
+
+<!-- Raw vs Predicted vs Selected Scenario -->
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="dash-card h-100">
+      <h3 class="h6 fw-bold mb-2">1. Raw Water Quality &amp; ML Estimates</h3>
+      <div class="table-responsive">
+        <table class="table param-table align-middle mb-0 small">
+          <thead>
+            <tr>
+              <th>Parameter</th>
+              <th>Raw Measured</th>
+              <th>ML Predicted Treated</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="fw-semibold">BOD (mg/L)</td>
+              <td>{{ raw_map.get('BOD', '—') }}</td>
+              <td class="fw-semibold" style="color: #0b6f70;">{{ ml_output.predictions.Treated_BOD_mg_L }}</td>
+            </tr>
+            <tr>
+              <td class="fw-semibold">COD (mg/L)</td>
+              <td>{{ raw_map.get('COD', '—') }}</td>
+              <td class="fw-semibold" style="color: #0b6f70;">{{ ml_output.predictions.Treated_COD_mg_L }}</td>
+            </tr>
+            <tr>
+              <td class="fw-semibold">TSS (mg/L)</td>
+              <td>{{ raw_map.get('TSS', '—') }}</td>
+              <td class="fw-semibold" style="color: #0b6f70;">{{ ml_output.predictions.Treated_TSS_mg_L }}</td>
+            </tr>
+            <tr>
+              <td class="fw-semibold">pH</td>
+              <td>{{ raw_map.get('pH', '—') }}</td>
+              <td class="text-muted">—</td>
+            </tr>
+            <tr>
+              <td class="fw-semibold">TDS (mg/L)</td>
+              <td>{{ raw_map.get('TDS', '—') }}</td>
+              <td class="text-muted">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="small text-muted mt-2">
+        K-Means Group: <strong>Group {{ ml_output.cluster_group }}</strong> &middot;
+        Anomaly Check: <strong>{{ 'Review Recommended' if ml_output.is_anomaly else 'Normal Pattern' }}</strong>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="dash-card h-100">
+      <h3 class="h6 fw-bold mb-2">2. Selected Treatment Scenario</h3>
+      {% if scenario %}
+        <div class="fw-bold" style="color: #0b6f70;">{{ scenario.scenario_name }}</div>
+        <div class="small text-muted mb-2">
+          Stages: {{ scenario.process_stages | join(' → ') }}
+        </div>
+        <div class="small text-muted mb-2">
+          Assumptions version: <code>{{ scenario.assumptions_version }}</code>
+        </div>
+        <div class="small border-top pt-2">
+          <div>Estimated cost: <strong>&#8377; {{ scenario_result.estimated_cost_per_m3 }} / m³</strong></div>
+          <div>Estimated energy: <strong>{{ scenario_result.estimated_energy_kwh_per_m3 }} kWh / m³</strong></div>
+          <div>Estimated recovery: <strong class="text-success">{{ scenario_result.estimated_recovery_pct }}%</strong></div>
+        </div>
+      {% else %}
+        <div class="small text-muted">No treatment scenario selected for this facility yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Reuse Assessment Summary -->
+<div class="dash-card mb-3">
+  <h3 class="h6 fw-bold mb-2">3. Post-Treatment Reuse Suitability Checks</h3>
+  {% if reuse_rows %}
+    <div class="table-responsive">
+      <table class="table param-table align-middle mb-0 small">
+        <thead>
+          <tr>
+            <th>Reuse Application</th>
+            <th>Criteria Version</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in reuse_rows %}
+            <tr>
+              <td class="fw-semibold">{{ r.reuse_type }}</td>
+              <td><code>{{ r.criteria_version }}</code></td>
+              <td>
+                {% if r.assessment_status == 'meets_configured_criteria' %}
+                  <span class="range-badge-ok">Meets Configured Criteria</span>
+                {% elif r.assessment_status == 'fails_criteria' %}
+                  <span class="range-badge-bad">Fails Criteria</span>
+                {% else %}
+                  <span class="status-pill-warn" style="font-size: 0.74rem; padding: 0.2rem 0.6rem;">Incomplete</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="small text-muted">Post-treatment reuse assessment not yet completed.</div>
+  {% endif %}
+</div>
+
+<!-- Transparency & Disclaimer -->
+<div class="dash-card py-3">
+  <div class="dash-disclaimer mt-0">
+    <strong>Transparency &amp; Safety Notice:</strong> Water recovery, cost, and energy figures are
+    <em>scenario estimates</em> based on dataset group means. Freshwater offset equals
+    <code>flow_volume_m3 × (recovery_pct / 100)</code> when flow volume is recorded.
+    AquaTwin is a decision-support prototype and does <strong>not</strong> certify water as safe,
+    replace laboratory testing, or issue regulatory compliance approvals.
+  </div>
+</div>
+{% endblock %}

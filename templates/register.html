@@ -237,8 +237,11 @@
                         <option value="sustainability" {% if request.form.get('role') == 'sustainability' %}selected{% endif %}>
                           Environment &amp; Sustainability Team
                         </option>
+                        <option value="student" {% if request.form.get('role') == 'student' %}selected{% endif %}>
+                          Student
+                        </option>
                         <option value="researcher" {% if request.form.get('role') == 'researcher' %}selected{% endif %}>
-                          Student &amp; Researcher
+                          Researcher
                         </option>
                       </select>
                     </div>

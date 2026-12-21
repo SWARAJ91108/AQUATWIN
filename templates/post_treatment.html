@@ -1,0 +1,108 @@
+{% extends "app_shell.html" %}
+{% set active_nav = 'new_sample' %}
+{% block title %}Post-Treatment Lab Readings — AquaTwin{% endblock %}
+{% block header_icon %}
+  <div class="topbar-icon-badge" style="background: #e6f7ee; color: #16a34a;">
+    <i class="bi bi-clipboard2-pulse"></i>
+  </div>
+{% endblock %}
+{% block page_title %}Enter Post-Treatment Lab Readings{% endblock %}
+{% block page_subtitle %}Enter actual measured values after treatment for Sample: {{ sample.sample_code }} (never rely only on estimates).{% endblock %}
+
+{% block content %}
+<div class="dash-card mx-auto" style="max-width: 920px;">
+  <div class="alert alert-info small rounded-3 mb-4">
+    <strong>Why enter a second reading?</strong> ML predictions help you plan — but checking
+    <strong>real post-treatment laboratory measurements</strong> is required before assessing non-potable reuse.
+  </div>
+
+  <form method="post" action="{{ url_for('post_treatment_entry', sample_id=sample.sample_id) }}">
+    <div class="row g-4">
+      <div class="col-md-4">
+        <label class="dash-label" for="post_pH">pH</label>
+        <input
+          type="number"
+          step="any"
+          id="post_pH"
+          name="post_pH"
+          class="form-control dash-input py-2"
+          value="{{ existing.get('pH', '') }}"
+        />
+      </div>
+
+      <div class="col-md-4">
+        <label class="dash-label" for="post_BOD">BOD (mg/L)</label>
+        <input
+          type="number"
+          step="any"
+          id="post_BOD"
+          name="post_BOD"
+          class="form-control dash-input py-2"
+          value="{{ existing.get('BOD', '') }}"
+        />
+      </div>
+
+      <div class="col-md-4">
+        <label class="dash-label" for="post_COD">COD (mg/L)</label>
+        <input
+          type="number"
+          step="any"
+          id="post_COD"
+          name="post_COD"
+          class="form-control dash-input py-2"
+          value="{{ existing.get('COD', '') }}"
+        />
+      </div>
+
+      <div class="col-md-4">
+        <label class="dash-label" for="post_TSS">TSS (mg/L)</label>
+        <input
+          type="number"
+          step="any"
+          id="post_TSS"
+          name="post_TSS"
+          class="form-control dash-input py-2"
+          value="{{ existing.get('TSS', '') }}"
+        />
+      </div>
+
+      <div class="col-md-4">
+        <label class="dash-label" for="post_TDS">TDS (mg/L)</label>
+        <input
+          type="number"
+          step="any"
+          id="post_TDS"
+          name="post_TDS"
+          class="form-control dash-input py-2"
+          value="{{ existing.get('TDS', '') }}"
+        />
+      </div>
+
+      <div class="col-md-4">
+        <label class="dash-label" for="post_NH3N">NH₃-N (mg/L)</label>
+        <input
+          type="number"
+          step="any"
+          id="post_NH3N"
+          name="post_NH3N"
+          class="form-control dash-input py-2"
+          value="{{ existing.get('NH3N', '') }}"
+        />
+      </div>
+    </div>
+
+    <div class="small text-muted mt-3">
+      Leave any untested parameter blank — AquaTwin will mark it <strong>Missing / Incomplete</strong> instead of assuming it passed.
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-4 pt-3 border-top">
+      <a href="{{ url_for('treatment_planner', sample_id=sample.sample_id) }}" class="btn btn-light border rounded-3 px-4">
+        <i class="bi bi-arrow-left"></i> Back to Treatment Planner
+      </a>
+      <button type="submit" class="btn-analyze" style="width: auto; padding: 0.72rem 2rem;">
+        Check Reuse Suitability <i class="bi bi-arrow-right"></i>
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

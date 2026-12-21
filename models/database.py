@@ -24,6 +24,7 @@ class User(UserMixin, db.Model):
             "operator",
             "manager",
             "sustainability",
+            "student",
             "researcher",
             "admin",
             name="user_roles",

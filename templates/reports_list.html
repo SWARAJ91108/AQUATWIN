@@ -1,0 +1,54 @@
+{% extends "app_shell.html" %}
+{% set active_nav = 'reports' %}
+{% block title %}My Reports — AquaTwin{% endblock %}
+{% block header_icon %}
+  <div class="topbar-icon-badge" style="background: #dff4f2; color: #0b6f70;">
+    <i class="bi bi-file-earmark-text"></i>
+  </div>
+{% endblock %}
+{% block page_title %}My Reports{% endblock %}
+{% block page_subtitle %}History of sustainability &amp; water-reuse summary reports saved in MySQL.{% endblock %}
+
+{% block content %}
+<div class="dash-card">
+  {% if reports %}
+    <div class="table-responsive">
+      <table class="table param-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Report ID</th>
+            <th>Type</th>
+            <th>Reference</th>
+            <th>Generated At</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in reports %}
+            <tr>
+              <td class="fw-semibold">#{{ r.report_id }}</td>
+              <td>{{ r.report_type }}</td>
+              <td><code>{{ r.file_reference }}</code></td>
+              <td class="text-muted small">{{ r.generated_at.strftime('%d %b %Y, %H:%M') }}</td>
+              <td class="text-end">
+                {% if r.file_reference.startswith('/samples/') %}
+                  <a href="{{ r.file_reference }}" class="btn btn-sm btn-light border rounded-pill px-3">
+                    Open PDF View
+                  </a>
+                {% else %}
+                  <span class="small text-muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="text-center text-muted py-5">
+      <i class="bi bi-file-earmark-text fs-1 d-block mb-2 opacity-50"></i>
+      No reports generated yet. Complete a sample workflow to generate your first PDF report!
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
