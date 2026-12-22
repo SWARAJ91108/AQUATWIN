@@ -162,6 +162,53 @@
   </div>
 </div>
 
+<!-- ==================== Explainable AI (SHAP) ==================== -->
+<div class="dash-card mb-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="badge rounded-pill text-white" style="background: #0b6f70;">
+          <i class="bi bi-lightbulb me-1"></i> Explainable AI (SHAP)
+        </span>
+        <h2 class="dash-card-title mb-0">Why Did AquaTwin Predict These Values?</h2>
+      </div>
+      <div class="small text-muted mt-1">
+        Individual feature contributions calculated directly from your trained model for Sample: <strong>{{ sample.sample_code }}</strong>
+      </div>
+    </div>
+    {% if xai_output and xai_output.available %}
+      <select id="shapTargetSelect" class="form-select form-select-sm" style="width: auto;">
+        <option value="Treated_BOD_mg_L">Treated BOD ({{ ml_output.predictions.Treated_BOD_mg_L }} mg/L)</option>
+        <option value="Treated_COD_mg_L">Treated COD ({{ ml_output.predictions.Treated_COD_mg_L }} mg/L)</option>
+        <option value="Treated_TSS_mg_L">Treated TSS ({{ ml_output.predictions.Treated_TSS_mg_L }} mg/L)</option>
+      </select>
+    {% endif %}
+  </div>
+
+  {% if xai_output and xai_output.available %}
+    <div class="row g-4 align-items-center">
+      <div class="col-lg-6">
+        <div class="small text-muted mb-2" id="shapBaseSummary"></div>
+        <ul class="list-unstyled d-flex flex-column gap-2 mb-0" id="shapReasonsList"></ul>
+      </div>
+      <div class="col-lg-6">
+        <div style="position: relative; height: 245px;">
+          <canvas id="shapChart"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="dash-disclaimer mt-3">
+      <span style="color: #dc2626; font-weight: 700;">Red bars</span> increased the predicted pollutant level;
+      <span style="color: #0b6f70; font-weight: 700;">teal bars</span> decreased it relative to the model's average baseline.
+    </div>
+  {% else %}
+    <div class="alert alert-info small mb-0 rounded-3">
+      <i class="bi bi-info-circle me-1"></i>
+      {{ xai_output.reason if xai_output else "Install SHAP to enable individual prediction explanations: pip install shap matplotlib" }}
+    </div>
+  {% endif %}
+</div>
+
 <!-- ==================== Model Evaluation + Feature Importance ==================== -->
 {% set reg = ml_output.metrics.get('regression', {}) %}
 {% if reg %}
@@ -324,6 +371,69 @@
   if (fiSelect) {
     renderFeatureImportance(fiSelect.value);
     fiSelect.addEventListener("change", () => renderFeatureImportance(fiSelect.value));
+  }
+
+  // SHAP Explainable AI Chart & Plain-English Reasons
+  const shapData = {{ xai_output.explanations | tojson if (xai_output and xai_output.available) else '{}' }};
+  const shapPreds = {{ ml_output.predictions | tojson }};
+  const shapSelect = document.getElementById("shapTargetSelect");
+  const shapList = document.getElementById("shapReasonsList");
+  const shapSummary = document.getElementById("shapBaseSummary");
+  const shapCanvas = document.getElementById("shapChart");
+  let shapChartInstance = null;
+
+  function renderShap(target) {
+    const entry = shapData[target];
+    if (!entry || !shapCanvas) return;
+    const factors = entry.top_factors || [];
+    const label = target.replace("Treated_", "").replace("_mg_L", "");
+
+    shapSummary.innerHTML =
+      `Model average baseline: <strong>${entry.base_value} mg/L</strong> &rarr; ` +
+      `Predicted ${label}: <strong>${shapPreds[target]} mg/L</strong>`;
+
+    shapList.innerHTML = factors.map(f => {
+      const isPos = f.contribution > 0;
+      const color = isPos ? "#dc2626" : "#0b6f70";
+      const bg = isPos ? "#fee2e2" : "#dff4f2";
+      const badge = (isPos ? "+" : "") + f.contribution + " mg/L";
+      return `
+        <li class="d-flex justify-content-between align-items-center gap-2 border rounded-3 px-3 py-2 small bg-white">
+          <span>${f.sentence}</span>
+          <span class="fw-bold flex-shrink-0" style="background:${bg};color:${color};padding:2px 8px;border-radius:999px;font-size:0.74rem;">${badge}</span>
+        </li>
+      `;
+    }).join("");
+
+    if (shapChartInstance) shapChartInstance.destroy();
+    const reversed = [...factors].reverse();
+    shapChartInstance = new Chart(shapCanvas, {
+      type: "bar",
+      data: {
+        labels: reversed.map(f => f.feature),
+        datasets: [{
+          label: "SHAP Contribution (mg/L)",
+          data: reversed.map(f => f.contribution),
+          backgroundColor: reversed.map(f => f.contribution > 0 ? "#dc2626" : "#0b6f70"),
+          borderRadius: 5
+        }]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: "#eef2f5" }, title: { display: true, text: "Impact on Prediction (mg/L)" } },
+          y: { grid: { display: false } }
+        }
+      }
+    });
+  }
+
+  if (shapSelect && Object.keys(shapData).length) {
+    renderShap(shapSelect.value);
+    shapSelect.addEventListener("change", () => renderShap(shapSelect.value));
   }
 </script>
 {% endblock %}

@@ -1,0 +1,469 @@
+{% extends "app_shell.html" %}
+{% set active_nav = 'simulation' %}
+{% block title %}Simulation Studio — AquaTwin{% endblock %}
+{% block header_icon %}
+  <div class="topbar-icon-badge" style="background: #e6f6fc; color: #0b6f70;">
+    <i class="bi bi-sliders"></i>
+  </div>
+{% endblock %}
+{% block page_title %}Simulation Studio{% endblock %}
+{% block page_subtitle %}ML-Based Treatment Simulator (Digital Twin Prototype) — Sample: {{ sample.sample_code }}{% endblock %}
+
+{% block content %}
+<div class="alert alert-info small rounded-3 mb-3 py-2">
+  <strong>Digital Twin Prototype:</strong> Experiment with treatment settings digitally before making real-world changes.
+  Only parameters supported by your trained ML models are simulated below. Actual plant behavior requires engineering and lab validation.
+</div>
+
+<div class="row g-4 align-items-start mb-4">
+  <!-- Left: Interactive Controls -->
+  <div class="col-lg-5">
+    <div class="dash-card">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="dash-card-title mb-0">Operating Controls</h2>
+        <span class="badge rounded-pill" style="background: #dff4f2; color: #085657;">Interactive</span>
+      </div>
+
+      <form id="simForm" onsubmit="runSimulation(event)">
+        <div class="mb-3">
+          <label class="dash-label" for="simTreatmentType">Treatment Process</label>
+          <select id="simTreatmentType" class="form-select dash-select" onchange="updateProcessMedia(); runSimulation();">
+            <option value="Primary|Primary Sedimentation">Primary — Primary Sedimentation</option>
+            <option value="Secondary|Activated Sludge Process" selected>Secondary — Activated Sludge Process (ASP)</option>
+            <option value="Secondary|Moving Bed Biofilm Reactor">Secondary — Moving Bed Biofilm Reactor (MBBR)</option>
+            <option value="Secondary|Sequencing Batch Reactor">Secondary — Sequencing Batch Reactor (SBR)</option>
+            <option value="Tertiary|Sand-Carbon Filtration + Disinfection">Tertiary — Sand-Carbon Filtration + Disinfection</option>
+            <option value="Advanced|Ultrafiltration + Reverse Osmosis">Advanced — Ultrafiltration + Reverse Osmosis</option>
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1">
+            <label class="dash-label mb-0" for="simDuration">Treatment Duration</label>
+            <strong><span id="lblDuration">8.0</span> hrs</strong>
+          </div>
+          <input
+            type="range"
+            class="form-range"
+            id="simDuration"
+            min="1"
+            max="20"
+            step="0.5"
+            value="8"
+            oninput="document.getElementById('lblDuration').textContent = parseFloat(this.value).toFixed(1);"
+            onchange="runSimulation()"
+          />
+          <div class="d-flex justify-content-between text-muted" style="font-size: 0.7rem;">
+            <span>1 hr</span><span>20 hrs</span>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1">
+            <label class="dash-label mb-0" for="simChemicals">Chemical Consumption</label>
+            <strong><span id="lblChemicals">50</span> L</strong>
+          </div>
+          <input
+            type="range"
+            class="form-range"
+            id="simChemicals"
+            min="0"
+            max="500"
+            step="5"
+            value="50"
+            oninput="document.getElementById('lblChemicals').textContent = this.value;"
+            onchange="runSimulation()"
+          />
+          <div class="d-flex justify-content-between text-muted" style="font-size: 0.7rem;">
+            <span>0 L</span><span>500 L</span>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1">
+            <label class="dash-label mb-0" for="simVolume">Daily Water Volume</label>
+            <strong><span id="lblVolume">500</span> m³/day</strong>
+          </div>
+          <input
+            type="range"
+            class="form-range"
+            id="simVolume"
+            min="10"
+            max="5000"
+            step="10"
+            value="500"
+            oninput="document.getElementById('lblVolume').textContent = this.value;"
+            onchange="runSimulation()"
+          />
+          <div class="d-flex justify-content-between text-muted" style="font-size: 0.7rem;">
+            <span>10 m³/day</span><span>5,000 m³/day</span>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-analyze">
+          <i class="bi bi-play-circle"></i> Run Simulation <i class="bi bi-arrow-right"></i>
+        </button>
+      </form>
+
+      <div class="border-top mt-3 pt-3 small text-muted">
+        <strong>Raw Sample Input ({{ sample.sample_code }}):</strong><br />
+        BOD: <strong>{{ base_input.BOD_mg_L if base_input.BOD_mg_L is not none else '—' }}</strong> mg/L &middot;
+        COD: <strong>{{ base_input.COD_mg_L if base_input.COD_mg_L is not none else '—' }}</strong> mg/L &middot;
+        TSS: <strong>{{ base_input.TSS_mg_L if base_input.TSS_mg_L is not none else '—' }}</strong> mg/L &middot;
+        pH: <strong>{{ base_input.pH if base_input.pH is not none else '—' }}</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Process Video + Short Plain-English Explanation -->
+  <div class="col-lg-7">
+    <div class="dash-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+        <h2 class="dash-card-title mb-0" id="videoTitle">1. Wastewater Inlet</h2>
+        <span class="badge rounded-pill" style="background: #e6f6fc; color: #0369a1;" id="videoStageBadge">Stage 1 of 11</span>
+      </div>
+
+      <!-- 11-Stage Clickable Video Strip -->
+      <div class="d-flex flex-wrap gap-1 mb-2" id="stageTourBar"></div>
+
+      <div class="rounded-3 overflow-hidden border bg-dark mb-2" style="position: relative; aspect-ratio: 16 / 9;">
+        <video
+          id="simVideo"
+          class="w-100 h-100"
+          style="object-fit: cover;"
+          autoplay
+          muted
+          loop
+          playsinline
+          controls
+        >
+          <source id="simVideoSource" src="{{ url_for('static', filename='videos/Wastewater Inlet.mp4') }}" type="video/mp4" />
+        </video>
+        <div
+          id="videoFallbackNote"
+          class="d-none position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white p-3 text-center"
+          style="background: rgba(10, 44, 52, 0.92);"
+        >
+          <i class="bi bi-film fs-1 mb-2 opacity-75"></i>
+          <div class="fw-semibold" id="videoFallbackText">Unable to load stage video</div>
+          <div class="small opacity-75 mt-1">Verify the file exists in <code>static/videos/</code> and is a browser-compatible MP4.</div>
+        </div>
+      </div>
+
+      <!-- Prev / Next Stage Controls -->
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <button type="button" class="btn btn-sm btn-light border rounded-pill px-3" onclick="stepStage(-1)">
+          <i class="bi bi-chevron-left"></i> Previous Stage
+        </button>
+        <span class="small text-muted fw-semibold" id="stageCounterText">1 / 11</span>
+        <button type="button" class="btn btn-sm btn-light border rounded-pill px-3" onclick="stepStage(1)">
+          Next Stage <i class="bi bi-chevron-right"></i>
+        </button>
+      </div>
+
+      <!-- Short Easy-to-Read Explanation -->
+      <div class="p-3 rounded-3" style="background: #f4fbfa; border: 1px solid #ccebe7;">
+        <div class="small fw-bold text-uppercase mb-1" style="color: #0b6f70;">
+          <i class="bi bi-info-circle me-1"></i> What happens in this stage?
+        </div>
+        <p class="small mb-2" id="processShortInfo"></p>
+        <div class="small text-muted" id="processStepsInfo"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Simulated Comparison Results ==================== -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="dash-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="dash-card-title mb-0">Baseline vs. Simulated Outcome</h2>
+        <span class="badge rounded-pill bg-light text-dark border small" id="simAnomalyBadge">Normal</span>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table param-table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>Baseline (ASP, 8h)</th>
+              <th>Your Simulation</th>
+            </tr>
+          </thead>
+          <tbody id="simCompareBody">
+            <tr><td colspan="3" class="text-center text-muted py-4">Loading simulation...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="dash-disclaimer mt-3">
+        <strong>Note:</strong> Cost, energy, and recovery are dataset benchmarks scaled by your selected process and volume;
+        treated BOD/COD/TSS are live ML predictions.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="dash-card h-100">
+      <h2 class="dash-card-title mb-3">Baseline vs. Simulated Chart (mg/L)</h2>
+      <div style="position: relative; height: 245px;">
+        <canvas id="simChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <a href="{{ url_for('sample_detail', sample_id=sample.sample_id) }}" class="btn btn-light border rounded-3 px-4">
+    <i class="bi bi-arrow-left"></i> Back to Sample Details
+  </a>
+  <a href="{{ url_for('post_treatment_entry', sample_id=sample.sample_id) }}" class="btn-analyze" style="width: auto; padding: 0.68rem 1.8rem;">
+    Enter Actual Lab Readings <i class="bi bi-arrow-right"></i>
+  </a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  const SAMPLE_ID = {{ sample.sample_id }};
+
+  // All 11 treatment-stage videos (exact filenames preserved)
+  const TREATMENT_STAGES = [
+    {
+      num: 1,
+      title: "Wastewater Inlet",
+      video: "{{ url_for('static', filename='videos/Wastewater Inlet.mp4') }}",
+      short: "Raw wastewater enters the treatment plant from homes, offices, or industries before any cleaning begins.",
+      benefit: "<strong>Key Benefit:</strong> Steady flow control helps protect all downstream treatment units."
+    },
+    {
+      num: 2,
+      title: "Screening Process",
+      video: "{{ url_for('static', filename='videos/Screening Process.mp4') }}",
+      short: "Metal screens trap large objects like plastics, rags, sticks, and debris right at the start.",
+      benefit: "<strong>Key Benefit:</strong> Prevents pumps and pipes from clogging or getting damaged."
+    },
+    {
+      num: 3,
+      title: "Grit Removal",
+      video: "{{ url_for('static', filename='videos/Grit removal.mp4') }}",
+      short: "Water slows down briefly so heavy sand, gravel, and grit settle out while lighter waste moves ahead.",
+      benefit: "<strong>Key Benefit:</strong> Stops abrasion on pumps and reduces useless sand buildup inside tanks."
+    },
+    {
+      num: 4,
+      title: "Primary Sedimentation",
+      video: "{{ url_for('static', filename='videos/Primary Sedimentation.mp4') }}",
+      short: "Heavy dirt and solid pieces slowly sink to the bottom of a large settling tank while clearer water flows off the top.",
+      benefit: "<strong>Key Benefit:</strong> Lowest cost and electricity. Removes heavy solids (TSS), preparing water for deeper cleaning."
+    },
+    {
+      num: 5,
+      title: "Biological Treatment",
+      video: "{{ url_for('static', filename='videos/Biological Treatment.mp4') }}",
+      short: "Air is pumped into the tank so helpful bacteria eat invisible organic waste, lowering BOD and COD naturally.",
+      benefit: "<strong>Key Benefit:</strong> Strong everyday cleaning with a good balance between operating cost and water quality."
+    },
+    {
+      num: 6,
+      title: "Secondary Clarifier",
+      video: "{{ url_for('static', filename='videos/Secondary Clarifier.mp4') }}",
+      short: "The bacteria clump together and settle to the bottom of a calm tank, separating clean water from biological sludge.",
+      benefit: "<strong>Key Benefit:</strong> Produces clear effluent and recycles active bacteria back to the biological tank."
+    },
+    {
+      num: 7,
+      title: "Filtration Process",
+      video: "{{ url_for('static', filename='videos/Filtration Process.mp4') }}",
+      short: "Water flows through sand, carbon, or fine filter beds that catch remaining tiny particles, odors, and color.",
+      benefit: "<strong>Key Benefit:</strong> Sharpens water clarity and prepares it safely for disinfection."
+    },
+    {
+      num: 8,
+      title: "UV Disinfection",
+      video: "{{ url_for('static', filename='videos/UV Disinfection.mp4') }}",
+      short: "Ultraviolet (UV) light inactivates harmful germs and microbes without adding extra chemical smell or residue.",
+      benefit: "<strong>Key Benefit:</strong> Effective final germ reduction for safer non-potable reuse."
+    },
+    {
+      num: 9,
+      title: "Treated Water Storage",
+      video: "{{ url_for('static', filename='videos/Treated Water Storage.mp4') }}",
+      short: "Cleaned and checked water is stored in dedicated tanks so it is ready whenever reuse demand arises.",
+      benefit: "<strong>Key Benefit:</strong> Keeps a steady supply available for daily operations and testing."
+    },
+    {
+      num: 10,
+      title: "Water Reuse",
+      video: "{{ url_for('static', filename='videos/Water Reuse.mp4') }}",
+      short: "Verified treated water is supplied for non-potable uses like gardening, landscaping, toilet flushing, or cooling.",
+      benefit: "<strong>Key Benefit:</strong> Cuts freshwater demand and reduces wastewater discharge into the environment."
+    },
+    {
+      num: 11,
+      title: "Sludge Treatment",
+      video: "{{ url_for('static', filename='videos/Sludge Treatment.mp4') }}",
+      short: "Settled solids removed during primary and secondary cleaning are thickened, stabilized, and dewatered safely.",
+      benefit: "<strong>Key Benefit:</strong> Shrinks waste volume and prevents secondary odor or soil pollution."
+    }
+  ];
+
+  // Map each ML simulation dropdown option to its corresponding video stage index (0-based)
+  const PROCESS_TO_STAGE_INDEX = {
+    "Primary Sedimentation": 3,
+    "Activated Sludge Process": 4,
+    "Moving Bed Biofilm Reactor": 4,
+    "Sequencing Batch Reactor": 4,
+    "Sand-Carbon Filtration + Disinfection": 6,
+    "Ultrafiltration + Reverse Osmosis": 7
+  };
+
+  let currentStageIdx = 4;
+  let baselineResult = null;
+  let simChart = null;
+
+  function renderStageBar() {
+    const bar = document.getElementById("stageTourBar");
+    bar.innerHTML = TREATMENT_STAGES.map((st, idx) => {
+      const active = idx === currentStageIdx;
+      const bg = active ? "#0b6f70" : "#f4f9fb";
+      const fg = active ? "#fff" : "#0e1e38";
+      const border = active ? "#0b6f70" : "#dce6ec";
+      return `<button type="button" onclick="selectStage(${idx})" title="${st.num}. ${st.title}" style="font-size:0.71rem;font-weight:700;padding:3px 9px;border-radius:999px;background:${bg};color:${fg};border:1px solid ${border};cursor:pointer;">${st.num}. ${st.title.split(" ")[0]}</button>`;
+    }).join("");
+  }
+
+  function selectStage(idx) {
+    if (idx < 0) idx = TREATMENT_STAGES.length - 1;
+    if (idx >= TREATMENT_STAGES.length) idx = 0;
+    currentStageIdx = idx;
+
+    const st = TREATMENT_STAGES[idx];
+    document.getElementById("videoTitle").textContent = `${st.num}. ${st.title}`;
+    document.getElementById("videoStageBadge").textContent = `Stage ${st.num} of ${TREATMENT_STAGES.length}`;
+    document.getElementById("stageCounterText").textContent = `${st.num} / ${TREATMENT_STAGES.length}`;
+    document.getElementById("processShortInfo").textContent = st.short;
+    document.getElementById("processStepsInfo").innerHTML = st.benefit;
+
+    const videoEl = document.getElementById("simVideo");
+    const srcEl = document.getElementById("simVideoSource");
+    const fallback = document.getElementById("videoFallbackNote");
+
+    fallback.classList.add("d-none");
+    if (srcEl.getAttribute("src") !== st.video) {
+      srcEl.setAttribute("src", st.video);
+      videoEl.load();
+      videoEl.play().catch(() => {});
+    }
+
+    renderStageBar();
+  }
+
+  function stepStage(delta) {
+    selectStage(currentStageIdx + delta);
+  }
+
+  function updateProcessMedia() {
+    const rawVal = document.getElementById("simTreatmentType").value;
+    const tType = rawVal.split("|")[1];
+    const mappedIdx = PROCESS_TO_STAGE_INDEX[tType];
+    selectStage(mappedIdx !== undefined ? mappedIdx : 4);
+  }
+
+  document.getElementById("simVideo").addEventListener("error", () => {
+    const src = document.getElementById("simVideoSource").getAttribute("src");
+    document.getElementById("videoFallbackText").textContent = `Video not found: ${src}`;
+    document.getElementById("videoFallbackNote").classList.remove("d-none");
+  }, true);
+
+  function renderResults(base, sim) {
+    const tbody = document.getElementById("simCompareBody");
+    const rows = [
+      ["Predicted BOD (mg/L)", base.predictions.Treated_BOD_mg_L, sim.predictions.Treated_BOD_mg_L],
+      ["Predicted COD (mg/L)", base.predictions.Treated_COD_mg_L, sim.predictions.Treated_COD_mg_L],
+      ["Predicted TSS (mg/L)", base.predictions.Treated_TSS_mg_L, sim.predictions.Treated_TSS_mg_L],
+      ["BOD Removal (%)", base.removal_percentages.BOD_Removal_Pct + "%", sim.removal_percentages.BOD_Removal_Pct + "%"],
+      ["Est. Cost (₹/m³)", base.cost_per_m3 !== null ? "₹ " + base.cost_per_m3 : "—", sim.cost_per_m3 !== null ? "₹ " + sim.cost_per_m3 : "—"],
+      ["Est. Energy (kWh/m³)", base.energy_kwh_per_m3 ?? "—", sim.energy_kwh_per_m3 ?? "—"],
+      ["Est. Water Recovery", base.recovery_pct !== null ? base.recovery_pct + "%" : "—", sim.recovery_pct !== null ? sim.recovery_pct + "%" : "—"],
+      ["Est. Total Energy/day", base.total_energy_day !== null ? base.total_energy_day + " kWh" : "—", sim.total_energy_day !== null ? sim.total_energy_day + " kWh" : "—"],
+    ];
+
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td class="fw-semibold">${r[0]}</td>
+        <td class="text-muted">${r[1]}</td>
+        <td class="fw-bold" style="color:#0b6f70;">${r[2]}</td>
+      </tr>
+    `).join("");
+
+    const badge = document.getElementById("simAnomalyBadge");
+    if (sim.is_anomaly) {
+      badge.className = "badge rounded-pill bg-warning-subtle text-warning-emphasis";
+      badge.textContent = "Anomaly Flagged";
+    } else {
+      badge.className = "badge rounded-pill bg-success-subtle text-success";
+      badge.textContent = "Normal Pattern";
+    }
+
+    const canvas = document.getElementById("simChart");
+    if (simChart) simChart.destroy();
+    simChart = new Chart(canvas, {
+      type: "bar",
+      data: {
+        labels: ["BOD (mg/L)", "COD (mg/L)", "TSS (mg/L)"],
+        datasets: [
+          {
+            label: "Baseline",
+            data: [base.predictions.Treated_BOD_mg_L, base.predictions.Treated_COD_mg_L, base.predictions.Treated_TSS_mg_L],
+            backgroundColor: "#64748b",
+            borderRadius: 6
+          },
+          {
+            label: "Simulated",
+            data: [sim.predictions.Treated_BOD_mg_L, sim.predictions.Treated_COD_mg_L, sim.predictions.Treated_TSS_mg_L],
+            backgroundColor: "#0b6f70",
+            borderRadius: 6
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, grid: { color: "#eef2f5" } }, x: { grid: { display: false } } }
+      }
+    });
+  }
+
+  async function runSimulation(e) {
+    if (e) e.preventDefault();
+    const [category, tType] = document.getElementById("simTreatmentType").value.split("|");
+    const payload = {
+      sample_id: SAMPLE_ID,
+      treatment_category: category,
+      treatment_type: tType,
+      treatment_duration_hours: parseFloat(document.getElementById("simDuration").value),
+      chemical_consumption_l: parseFloat(document.getElementById("simChemicals").value),
+      daily_water_volume_m3: parseFloat(document.getElementById("simVolume").value),
+    };
+
+    try {
+      const res = await fetch("/api/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!baselineResult) baselineResult = data.baseline;
+      renderResults(baselineResult, data.simulated);
+    } catch (err) {
+      document.getElementById("simCompareBody").innerHTML =
+        `<tr><td colspan="3" class="text-danger small text-center">Could not run simulation. Check Flask server.</td></tr>`;
+    }
+  }
+
+  updateProcessMedia();
+  runSimulation();
+</script>
+{% endblock %}

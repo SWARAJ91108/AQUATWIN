@@ -115,8 +115,8 @@
     </div>
   {% endif %}
 
-  <!-- Bottom Action -->
-  <div class="d-flex justify-content-end gap-2 pt-2">
+  <!-- Bottom Actions -->
+  <div class="d-flex justify-content-end flex-wrap gap-2 pt-2">
     <a
       href="{{ url_for('sample_water_quality', sample_id=sample.sample_id) }}"
       class="btn fw-semibold rounded-3 px-4 py-2 d-inline-flex align-items-center gap-2"
@@ -124,8 +124,36 @@
     >
       <i class="bi bi-pencil"></i>
       {{ 'Update Water Quality' if measurements else 'Enter Water Quality' }}
-      <i class="bi bi-arrow-right"></i>
+      {% if not measurements %}<i class="bi bi-arrow-right"></i>{% endif %}
     </a>
+
+    {% if measurements %}
+      <a
+        href="{{ url_for('simulation_studio', sample_id=sample.sample_id) }}"
+        class="btn btn-light border fw-semibold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2"
+      >
+        <i class="bi bi-sliders"></i> Simulation Studio
+      </a>
+      <a
+        href="{{ url_for('treatment_planner', sample_id=sample.sample_id) }}"
+        class="btn btn-light border fw-semibold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2"
+      >
+        <i class="bi bi-layers"></i> Treatment Planner
+      </a>
+      <a
+        href="{{ url_for('reuse_assessment_view', sample_id=sample.sample_id) }}"
+        class="btn btn-light border fw-semibold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2"
+      >
+        <i class="bi bi-recycle"></i> Reuse Check
+      </a>
+      <a
+        href="{{ url_for('sample_results', sample_id=sample.sample_id) }}"
+        class="btn-analyze py-2 px-4 d-inline-flex align-items-center gap-2"
+        style="width: auto;"
+      >
+        <i class="bi bi-lightbulb"></i> View ML Results &amp; SHAP <i class="bi bi-arrow-right"></i>
+      </a>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

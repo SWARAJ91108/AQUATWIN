@@ -345,7 +345,9 @@ body.landing-body {
   position: relative;
   z-index: 3;
   margin-top: 0;
+  margin-bottom: -2px;
   line-height: 0;
+  overflow: hidden;
 }
 
 .hero-wave-svg {
@@ -358,6 +360,7 @@ body.landing-body {
 .feature-strip-section {
   background: linear-gradient(180deg, #dff3fc 0%, #f3fafe 62%, #ffffff 100%);
   padding: 2rem 0 3.6rem;
+  margin-top: -2px;
   position: relative;
   z-index: 4;
   scroll-margin-top: 28vh;

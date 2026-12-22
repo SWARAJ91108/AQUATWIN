@@ -27,7 +27,8 @@ from services.analytics import build_dashboard_analytics
 from services.chatbot_service import QUESTION_CATALOG, build_rag_ml_response
 from services.ml_service import predict_sample
 from services.reuse_rules import CRITERIA_VERSION, evaluate_reuse
-from services.treatment_planner import compare_scenarios
+from services.treatment_planner import compare_scenarios, load_scenario_benchmarks
+from services.xai_service import explain_sample
 from services.validation import (
     PARAMETERS,
     SUPPORTED_PARAMETERS,
@@ -708,14 +709,16 @@ def create_app(config_class=Config) -> Flask:
             "Treatment_Type": "Activated Sludge Process"
         }
 
-        # Get ML predictions
+        # Get ML predictions & SHAP explanations
         ml_output = predict_sample(input_data)
+        xai_output = explain_sample(input_data)
 
         return render_template(
             "results_dashboard.html",
             sample=sample,
             input_data=input_data,
-            ml_output=ml_output
+            ml_output=ml_output,
+            xai_output=xai_output,
         )
 
     def _build_sample_ml_input(sample):
@@ -1070,6 +1073,76 @@ def create_app(config_class=Config) -> Flask:
 
         result = build_rag_ml_response(question, sample_ctx=sample_ctx, prev_sample_ctx=prev_ctx)
         return result
+
+    # ------------------------------------------------------------------
+    # Simulation Studio (ML-Based Digital Twin Prototype)
+    # ------------------------------------------------------------------
+    @app.route("/samples/<int:sample_id>/simulation")
+    @login_required
+    def simulation_studio(sample_id):
+        facility = _ensure_default_facility()
+        sample = Sample.query.options(joinedload(Sample.measurements)).filter_by(
+            sample_id=sample_id, facility_id=facility.facility_id
+        ).first_or_404()
+        base_input = _build_sample_ml_input(sample)
+        return render_template(
+            "simulation_studio.html",
+            sample=sample,
+            base_input=base_input,
+        )
+
+    @app.route("/api/simulate", methods=["POST"])
+    @login_required
+    def api_simulate():
+        facility = _ensure_default_facility()
+        payload = request.get_json(silent=True) or {}
+        sample_id = payload.get("sample_id")
+
+        sample = Sample.query.options(joinedload(Sample.measurements)).filter_by(
+            sample_id=sample_id, facility_id=facility.facility_id
+        ).first_or_404()
+
+        base_input = _build_sample_ml_input(sample)
+        benchmarks = load_scenario_benchmarks()
+
+        def _eval_sim(category, t_type, duration_h, chem_l, vol_m3):
+            sim_in = dict(base_input)
+            sim_in["Treatment_Category"] = category
+            sim_in["Treatment_Type"] = t_type
+            sim_in["Treatment_Duration_Hours"] = duration_h
+            sim_in["Chemical_Consumption_L"] = chem_l
+            sim_in["Daily_Water_Volume_m3"] = vol_m3
+
+            ml_out = predict_sample(sim_in)
+            bench = benchmarks.get(t_type, {})
+            energy_per_m3 = bench.get("energy_kwh_per_m3")
+            total_energy_day = (
+                round(float(energy_per_m3) * float(vol_m3), 1)
+                if energy_per_m3 is not None and vol_m3 is not None
+                else None
+            )
+            return {
+                "predictions": ml_out["predictions"],
+                "removal_percentages": ml_out["removal_percentages"],
+                "is_anomaly": ml_out["is_anomaly"],
+                "cost_per_m3": bench.get("cost_per_m3"),
+                "energy_kwh_per_m3": energy_per_m3,
+                "recovery_pct": bench.get("recovery_pct"),
+                "total_energy_day": total_energy_day,
+            }
+
+        baseline = _eval_sim(
+            "Secondary", "Activated Sludge Process", 8.0, 50.0, 500.0
+        )
+        simulated = _eval_sim(
+            str(payload.get("treatment_category", "Secondary")),
+            str(payload.get("treatment_type", "Activated Sludge Process")),
+            float(payload.get("treatment_duration_hours", 8.0)),
+            float(payload.get("chemical_consumption_l", 50.0)),
+            float(payload.get("daily_water_volume_m3", 500.0)),
+        )
+
+        return {"baseline": baseline, "simulated": simulated}
 
     @app.route("/samples/<int:sample_id>/delete", methods=["POST"])
     @login_required
