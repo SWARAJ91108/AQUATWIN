@@ -1,0 +1,68 @@
+{% extends "app_shell.html" %}
+{% set active_nav = nav_key %}
+{% block title %}{{ page_title }} — AquaTwin{% endblock %}
+{% block header_icon %}
+  <div class="topbar-icon-badge" style="background: #dff4f2; color: #0b6f70;">
+    <i class="bi {{ page_icon }}"></i>
+  </div>
+{% endblock %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block page_subtitle %}{{ page_subtitle }}{% endblock %}
+
+{% block content %}
+<div class="dash-card">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h2 class="dash-card-title mb-0">Choose a Sample</h2>
+    <a href="{{ url_for('sample_new') }}" class="btn btn-sm btn-aqua px-3">
+      <i class="bi bi-plus-lg"></i> New Sample
+    </a>
+  </div>
+
+  {% if samples %}
+    <div class="table-responsive">
+      <table class="table param-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Sample ID</th>
+            <th>Date</th>
+            <th>Sampling Point</th>
+            <th>Status</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in samples %}
+            <tr>
+              <td class="fw-semibold">{{ s.sample_code }}</td>
+              <td>{{ s.sample_date.strftime('%d %b %Y') }}</td>
+              <td class="text-muted small">{{ s.sampling_point }}</td>
+              <td>
+                {% if s.measurements | length == 0 %}
+                  <span class="badge rounded-pill bg-primary-subtle text-primary px-3 py-1">Draft</span>
+                {% elif s.status == 'needs_review' %}
+                  <span class="status-pill-warn" style="font-size: 0.75rem; padding: 0.22rem 0.65rem;">In Review</span>
+                {% else %}
+                  <span class="range-badge-ok">Completed</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <a
+                  href="{{ url_for(target_endpoint, sample_id=s.sample_id) }}"
+                  class="btn btn-sm btn-aqua rounded-pill px-3"
+                >
+                  {{ button_label }} <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="text-center text-muted py-5">
+      <i class="bi bi-droplet fs-1 d-block mb-2 opacity-50"></i>
+      No samples recorded yet. Create a sample first to use {{ page_title }}.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

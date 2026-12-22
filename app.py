@@ -1241,6 +1241,76 @@ def create_app(config_class=Config) -> Flask:
             mimetype="text/csv",
         )
 
+    # ------------------------------------------------------------------
+    # Direct Sidebar Shortcuts (jump straight to latest sample's page)
+    # ------------------------------------------------------------------
+    def _latest_sample_for_nav():
+        facility = _ensure_default_facility()
+        return (
+            Sample.query.filter_by(facility_id=facility.facility_id)
+            .order_by(Sample.sample_date.desc(), Sample.sample_id.desc())
+            .first()
+        )
+
+    @app.route("/go/<target>")
+    @login_required
+    def go_to_module(target):
+        facility = _ensure_default_facility()
+        meta_map = {
+            "ml-results": {
+                "endpoint": "sample_results",
+                "title": "ML & SHAP Results",
+                "subtitle": "Select which water sample you want to analyze with ML & SHAP.",
+                "icon": "bi-cpu",
+                "button": "View Results",
+                "nav_key": "ml_results",
+            },
+            "treatment-planner": {
+                "endpoint": "treatment_planner",
+                "title": "Treatment Planner",
+                "subtitle": "Select which water sample you want to compare treatment scenarios for.",
+                "icon": "bi-layers",
+                "button": "Open Planner",
+                "nav_key": "treatment_planner",
+            },
+            "simulation": {
+                "endpoint": "simulation_studio",
+                "title": "Simulation Studio",
+                "subtitle": "Select which water sample you want to simulate in the Digital Twin prototype.",
+                "icon": "bi-sliders",
+                "button": "Simulate",
+                "nav_key": "simulation",
+            },
+            "reuse-assessment": {
+                "endpoint": "reuse_assessment_view",
+                "title": "Reuse Assessment",
+                "subtitle": "Select which water sample you want to check for non-potable reuse suitability.",
+                "icon": "bi-recycle",
+                "button": "Check Reuse",
+                "nav_key": "reuse_assessment",
+            },
+        }
+        meta = meta_map.get(target)
+        if not meta:
+            return redirect(url_for("dashboard"))
+
+        samples = (
+            Sample.query.options(joinedload(Sample.measurements))
+            .filter_by(facility_id=facility.facility_id)
+            .order_by(Sample.sample_date.desc(), Sample.sample_id.desc())
+            .all()
+        )
+        return render_template(
+            "select_sample.html",
+            samples=samples,
+            target_endpoint=meta["endpoint"],
+            page_title=meta["title"],
+            page_subtitle=meta["subtitle"],
+            page_icon=meta["icon"],
+            button_label=meta["button"],
+            nav_key=meta["nav_key"],
+        )
+
     @app.route("/roadmap")
     @login_required
     def roadmap():

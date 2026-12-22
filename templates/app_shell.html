@@ -21,7 +21,7 @@
   </head>
   <body class="dash-body">
     <div class="dash-shell">
-      <!-- ==================== Sidebar ==================== -->
+      <!-- ==================== Unified AquaTwin Sidebar ==================== -->
       <aside class="dash-sidebar">
         <a class="dash-brand" href="{{ url_for('dashboard') }}">
           <svg width="34" height="34" viewBox="0 0 40 40" fill="none" aria-hidden="true">
@@ -52,33 +52,80 @@
           <span>AquaTwin</span>
         </a>
 
+        <div class="dash-nav-section">Workspace</div>
         <nav class="dash-nav-list">
           <a
-            class="dash-nav-link {% if active_nav == 'dashboard' %}active{% endif %}"
+            class="dash-nav-link {% if request.endpoint == 'dashboard' or active_nav == 'dashboard' %}active{% endif %}"
             href="{{ url_for('dashboard') }}"
           >
             <i class="bi bi-house"></i> Dashboard
           </a>
           <a
-            class="dash-nav-link {% if active_nav == 'new_sample' %}active{% endif %}"
+            class="dash-nav-link {% if request.endpoint in ('samples_list', 'sample_detail', 'sample_edit') %}active{% endif %}"
+            href="{{ url_for('samples_list') }}"
+          >
+            <i class="bi bi-table"></i> Water Samples
+          </a>
+          <a
+            class="dash-nav-link {% if request.endpoint == 'sample_new' or active_nav == 'new_sample' %}active{% endif %}"
             href="{{ url_for('sample_new') }}"
           >
-            <i class="bi bi-funnel"></i> New Sample
+            <i class="bi bi-plus-circle"></i> New Sample
           </a>
           <a
-            class="dash-nav-link {% if active_nav == 'reports' %}active{% endif %}"
-            href="{{ url_for('reports_list') }}"
+            class="dash-nav-link {% if request.endpoint == 'sample_upload' %}active{% endif %}"
+            href="{{ url_for('sample_upload') }}"
           >
-            <i class="bi bi-file-earmark-text"></i> My Reports
+            <i class="bi bi-cloud-upload"></i> CSV Upload
           </a>
           <a
-            class="dash-nav-link {% if active_nav == 'analytics' %}active{% endif %}"
+            class="dash-nav-link {% if request.endpoint == 'analytics_view' or active_nav == 'analytics' %}active{% endif %}"
             href="{{ url_for('analytics_view') }}"
           >
             <i class="bi bi-bar-chart-line"></i> Analytics
           </a>
           <a
-            class="dash-nav-link {% if active_nav == 'assistant' %}active{% endif %}"
+            class="dash-nav-link {% if request.endpoint == 'facilities' %}active{% endif %}"
+            href="{{ url_for('facilities') }}"
+          >
+            <i class="bi bi-building"></i> Facilities
+          </a>
+        </nav>
+
+        <div class="dash-nav-section mt-3">AI &amp; Reports</div>
+        <nav class="dash-nav-list">
+          <a
+            class="dash-nav-link {% if request.endpoint == 'sample_results' %}active{% endif %}"
+            href="{{ url_for('go_to_module', target='ml-results') }}"
+          >
+            <i class="bi bi-cpu"></i> ML &amp; SHAP Results
+          </a>
+          <a
+            class="dash-nav-link {% if request.endpoint == 'simulation_studio' or active_nav == 'simulation' %}active{% endif %}"
+            href="{{ url_for('go_to_module', target='simulation') }}"
+          >
+            <i class="bi bi-sliders"></i> Simulation Studio
+          </a>
+          <a
+            class="dash-nav-link {% if request.endpoint == 'treatment_planner' %}active{% endif %}"
+            href="{{ url_for('go_to_module', target='treatment-planner') }}"
+          >
+            <i class="bi bi-layers"></i> Treatment Planner
+          </a>
+          <a
+            class="dash-nav-link {% if request.endpoint == 'reuse_assessment_view' %}active{% endif %}"
+            href="{{ url_for('go_to_module', target='reuse-assessment') }}"
+          >
+            <i class="bi bi-recycle"></i> Reuse Assessment
+          </a>
+          <a
+            class="dash-nav-link {% if request.endpoint in ('reports_list', 'sustainability_report') or active_nav == 'reports' %}active{% endif %}"
+            href="{{ url_for('reports_list') }}"
+          >
+            <i class="bi bi-file-earmark-text"></i> My Reports
+          </a>
+          <a
+            class="dash-nav-link {% if request.endpoint == 'assistant_page' or active_nav == 'assistant' %}active{% endif %}"
             href="{{ url_for('assistant_page') }}"
           >
             <i class="bi bi-chat-dots"></i> AI Assistant
@@ -88,9 +135,6 @@
         <div class="dash-sidebar-bottom">
           <a class="dash-nav-link" href="{{ url_for('facilities') }}">
             <i class="bi bi-gear"></i> Settings
-          </a>
-          <a class="dash-nav-link" href="{{ url_for('roadmap') }}">
-            <i class="bi bi-question-circle"></i> Help &amp; Support
           </a>
           <form method="post" action="{{ url_for('logout') }}" class="mt-2">
             <button
@@ -166,6 +210,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
     {% block scripts %}{% endblock %}
   </body>
 </html>
